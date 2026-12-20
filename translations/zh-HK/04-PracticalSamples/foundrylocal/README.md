@@ -1,354 +1,230 @@
 # Foundry Local Spring Boot 教學
 
-## 目錄
+在自己的電腦上執行小型語言模型，並從 Java 主控台應用程式呼叫其相容 OpenAI 的
+REST 端點。無需部署至 Azure、登入 Azure、使用雲端 API 金鑰，亦不會使用雲端推論。
+不會使用雲端推論。 **GPT-5.6 Luna 僅適用於 Azure；請勿
+將其設定為 Foundry Local 模型.**
 
-- [先決條件](#先決條件)
-- [專案概覽](#專案概覽)
-- [程式碼解析](#程式碼解析)
-  - [1. 應用程式設定 (application.properties)](#1-應用程式設定-applicationproperties)
-  - [2. 主應用程式類別 (Application.java)](#2-主應用程式類別-applicationjava)
-  - [3. AI 服務層 (FoundryLocalService.java)](#3-ai-服務層-foundrylocalservicejava)
-  - [4. 專案相依性 (pom.xml)](#4-專案相依性-pomxml)
-- [整體運作流程](#整體運作流程)
-- [設定 Foundry Local](#設定-foundry-local)
-- [執行應用程式](#執行應用程式)
-- [預期輸出](#預期輸出)
-- [接下來步驟](#接下來步驟)
-- [故障排除](#故障排除)
+## 版本及先決條件
 
+| 元件 | 版本 |
+| --- | --- |
+| Java | 21 或更新版本 |
+| Maven | 3.6.3 或更新版本 |
+| Spring Boot | 4.1.1 |
+| OpenAI Java SDK | 4.63.1 |
+| Foundry Local SDK (本機 REST 伺服器) | 2.0.1 |
+| Node.js (本機 REST 伺服器) | 20 或更新版本 |
+| Foundry Local CLI (可選，獨立版本) | 0.10.3 預覽版 |
 
-## 先決條件
+Spring Boot 會管理 Spring Framework、Jackson、JUnit 及 Maven 外掛程式的版本。
+此範例直接使用 OpenAI Java SDK，而非 Spring AI。舊有且未使用的
+Spring AI 里程碑版本屬性及存放庫已移除。
 
-開始本教學之前，請確定您已經：
+建議使用的入門模型是 **Qwen 2.5 0.5B**, CPU 版本
+`qwen2.5-0.5b-instruct-generic-cpu:4` (在目錄中約佔 822 MB).
+這樣便無需 GPU 執行提供者。你亦可明確選擇其他受支援且已快取的小型模型。
+安裝模型及執行階段需要網絡連線；提示和推論則會在本機進行。即使停用非必要遙測，
+Foundry Local 仍可能會輸出精簡的執行階段診斷資訊。
+Foundry Local 仍可能會輸出精簡的執行階段診斷資訊。
 
-- 在系統安裝了 **Java 21 或更高版本**
-- 具備 **Maven 3.6+** 用於建置專案
-- 已安裝並運行 **Foundry Local**
+請在此範例目錄中執行以下命令。
 
-### **安裝 Foundry Local:**
+## 建置及測試 Java
 
-> **注意：** Foundry Local CLI 僅於 **Windows** 和 **macOS** 平台提供。Linux 支援可透過 [Foundry Local SDKs](https://github.com/microsoft/Foundry-Local) (Python, JavaScript, C#, Rust) 使用。
-
-```bash
-# Windows 作業系統
-winget install Microsoft.FoundryLocal
-
-# macOS 作業系統
-brew tap microsoft/foundrylocal
-brew install foundrylocal
+```powershell
+mvn clean verify
 ```
 
-驗證安裝：
-```bash
+HTTP 合約測試會啟動暫時性的 loopback 伺服器，並使用實際的
+OpenAI Java SDK 進行測試。測試涵蓋請求序列化、模型探索、明確選擇模型、
+含糊或格式錯誤的模型清單、HTTP 錯誤、空白回應、僅限本機的 URL，以及命令列錯誤傳遞。
+除了安裝 Maven 相依項目外，測試不需要模型或網絡連線。即時測試須選擇執行。
+即時測試須選擇執行。
+
+## 啟動本機模型
+
+### 建議：固定版本的 SDK 伺服器
+
+Foundry Local 沒有原生 Java SDK。這個小型 Node.js 輔助程式會代管
+官方 SDK 的 REST 伺服器；應用程式及聊天請求則仍以 Java 執行。
+
+安裝固定版本的執行階段相依項目：
+
+```powershell
+npm ci
+```
+
+如果 Windows x64 在 SDK 原生安裝期間無法連線至 NuGet，請使用提供的
+後備方案。它會下載相符的官方 GitHub 執行階段封存檔、驗證該
+版本的 SHA-256 摘要，並將其 DLL 放到原生附加元件旁。它不會
+停用 TLS 驗證、不需要提升權限，也不會修改 SDK 原始碼。
+
+```powershell
+npm ci --ignore-scripts
+pwsh -File ./scripts/install-foundry-runtime.ps1
+```
+
+列出此電腦上已快取的模型：
+
+```powershell
+npm run start:foundry -- --list
+```
+
+首次執行時，請明確允許下載小型 CPU 模型：
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --download --port 5273
+```
+
+之後再次執行時，省略 `--download` 即可要求使用已快取的模型：
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --port 5273
+```
+
+輔助程式會優先使用相符的已快取模型，接受別名或確切的變體 ID，
+並在未提供 `--download` 時拒絕使用不存在的模型。只有在需要執行提供者時，才會註冊
+所選模型的執行提供者。已快取的 GPU 變體仍可能需要相容的執行提供者套件及驅動程式。
+已快取的 GPU 變體仍可能需要相容的執行提供者套件及驅動程式。
+
+如果連接埠 5273 已被佔用，請傳入 `--port 0` 以使用可用的連接埠。輔助程式就緒時會印出
+`FOUNDRY_LOCAL_BASE_URL`、確切的 `FOUNDRY_LOCAL_MODEL` ID 及其 PID。
+請在 Java 中使用列印出的端點。執行 Java 時，請保持此終端機開啟；
+**Ctrl+C** 會停止 REST 伺服器並釋放模型。
+
+預設快取位於 `~/.foundry/cache/models`。設定 `FOUNDRY_LOCAL_CACHE_DIR` 即可使用
+其他現有快取。記錄及輔助程式狀態會寫入此範例的目錄。執行
+`target/foundry-local` 前，請先停止輔助程式 `mvn clean`.
+
+### 可選：Foundry Local CLI
+
+CLI 和 SDK 的版本各自獨立：CLI **0.10.3** 隨附 SDK **1.2.4**;
+上文的輔助程式使用 SDK **2.0.1**. 安裝最新 CLI 並不會安裝
+最新的語言 SDK。請參閱 [CLI 版本說明](https://github.com/microsoft/Foundry-Local/releases/tag/cli-preview-0.10.3).
+
+在 Windows 上，如果 CLI 不存在，請使用每位使用者的安裝命令：
+
+```powershell
+winget install --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+```
+
+或者升級現有安裝：
+
+```powershell
+winget upgrade --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
 foundry --version
 ```
 
-## 專案概覽
+CLI 0.10.x 以新命令取代舊有的 `foundry service` 命令 `foundry server`:
 
-本專案包含四個主要組件：
-
-1. **Application.java** - 主 Spring Boot 應用程式入口
-2. **FoundryLocalService.java** - 負責 AI 通訊的服務層
-3. **application.properties** - Foundry Local 連線設定檔
-4. **pom.xml** - Maven 相依性和專案設定
-
-## 程式碼解析
-
-### 1. 應用程式設定 (application.properties)
-
-**檔案:** `src/main/resources/application.properties`
-
-```properties
-foundry.local.base-url=http://localhost:5273/v1
-# foundry.local.model is auto-detected from Foundry Local. Set it here to override:
-# foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
+```powershell
+foundry server start --port 5273
+foundry cache list
+foundry model load qwen2.5-0.5b-instruct-generic-cpu:4
+foundry server status --output json
 ```
 
-**作用說明：**
-- **base-url**：指定 Foundry Local 運作位置，包括 OpenAI API 相容的 `/v1` 路徑。預設連接埠是 `5273`。若連接埠不同，可使用 `foundry service status` 查詢。
-- **model**（可選）：指定用於文本生成的 AI 模型。**預設情況下，應用程式會在啟動時自動從 Foundry Local 的 `/v1/models` 端點檢索模型，因此通常不需設定此項。必要時可手動設定以覆蓋自動偵測。**
+`model load` 需要已有下載的模型。請查看 `foundry model --help` 下載命令。請使用狀態輸出中實際的端點；否則 CLI
+預設會使用自動指派的連接埠。請勿在同一連接埠上同時啟動 CLI 和 SDK 輔助程式。完成後：
+預設會使用自動指派的連接埠。請勿在同一連接埠上同時啟動 CLI 和 SDK 輔助程式。完成後：
+完成後：
 
-**重要觀念：** Spring Boot 會自動載入這些設定並使用 `@Value` 註解將其提供給應用程式。
-
-### 2. 主應用程式類別 (Application.java)
-
-**檔案:** `src/main/java/com/example/Application.java`
-
-```java
-@SpringBootApplication
-public class Application {
-    public static void main(String[] args) {
-        SpringApplication app = new SpringApplication(Application.class);
-        app.setWebApplicationType(WebApplicationType.NONE);  // 無需網絡伺服器
-        app.run(args);
-    }
+```powershell
+foundry server stop
 ```
 
-**作用說明：**
-- `@SpringBootApplication` 啟用 Spring Boot 自動設定功能
-- `WebApplicationType.NONE` 表示這是命令列應用程式，不是網頁伺服器
-- main 方法啟動 Spring 應用程式
+## 執行 Java 應用程式
 
-**示範執行器（Demo Runner）：**
-```java
-@Bean
-public CommandLineRunner foundryLocalRunner(FoundryLocalService foundryLocalService) {
-    return args -> {
-        System.out.println("=== Foundry Local Demo ===");
-        System.out.println("Calling Foundry Local service...");
-        
-        String testMessage = "Hello! Can you tell me what you are and what model you're running?";
-        System.out.println("Sending message: " + testMessage);
-        
-        String response = foundryLocalService.chat(testMessage);
-        System.out.println("Response from Foundry Local:");
-        System.out.println(response);
-        System.out.println("=========================");
-    };
-}
-```
+在第二個終端機中，設定伺服器列印的端點及確切模型 ID：
 
-**作用說明：**
-- `@Bean` 建立由 Spring 管理的組件
-- `CommandLineRunner` 會在 Spring Boot 啟動後執行程式碼
-- `foundryLocalService` 由 Spring 自動注入（依賴注入）
-- 發送一則測試訊息予 AI，並顯示回應結果
-
-### 3. AI 服務層 (FoundryLocalService.java)
-
-**檔案:** `src/main/java/com/example/FoundryLocalService.java`
-
-#### 設定注入：
-```java
-@Service
-public class FoundryLocalService {
-    
-    @Value("${foundry.local.base-url:http://localhost:5273/v1}")
-    private String baseUrl;
-    
-    @Value("${foundry.local.model:}")
-    private String model;    // 自動檢測是否為空
-```
-
-**作用說明：**
-- `@Service` 告訴 Spring 這個類別提供商業邏輯
-- `@Value` 將 application.properties 的設定值注入變數
-- 預設 model 為空字串，在啟動時觸發從 Foundry Local 自動偵測。這表示應用程式可直接使用 Foundry Local 中的任意模型，無須額外設定。
-
-#### 用戶端初始化：
-```java
-@PostConstruct
-public void init() {
-    // 如果未明確配置，則自動從 Foundry Local 檢測模型
-    if (model == null || model.isBlank()) {
-        model = detectModel();
-    }
-
-    this.openAIClient = OpenAIOkHttpClient.builder()
-            .baseUrl(baseUrl)                // 基本 URL 已包含配置中的 /v1
-            .apiKey("not-needed")            // 本地服務器不需要真實的 API 密鑰
-            .build();
-}
-```
-
-**作用說明：**
-- `@PostConstruct` 在 Spring 建立此服務後執行該方法
-- 若未配置模型名稱，會呼叫 Foundry Local `/v1/models` 端點，自動選擇第一個已載入模型
-- 建立一個指向本地 Foundry Local 實例的 OpenAI 用戶端
-- application.properties 中的 base URL 已包含 `/v1`，確保 OpenAI API 相容性
-- API key 設為 "not-needed" 因為本地開發不需驗證
-
-#### 聊天方法：
-```java
-public String chat(String message) {
-    try {
-        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
-                .model(model)                    // 選擇使用哪個 AI 模型
-                .addUserMessage(message)         // 你的問題/提示
-                .maxCompletionTokens(150)        // 限制回應長度
-                .temperature(0.7)                // 控制創意程度 (0.0-1.0)
-                .build();
-        
-        ChatCompletion chatCompletion = openAIClient.chat().completions().create(params);
-        
-        // 從 API 結果中提取 AI 的回應
-        if (chatCompletion.choices() != null && !chatCompletion.choices().isEmpty()) {
-            return chatCompletion.choices().get(0).message().content().orElse("No response found");
-        }
-        
-        return "No response content found";
-    } catch (Exception e) {
-        throw new RuntimeException("Error calling chat completion: " + e.getMessage(), e);
-    }
-}
-```
-
-**作用說明：**
-- **ChatCompletionCreateParams**：配置 AI 請求
-  - `model`：指定使用哪個 AI 模型（必須精確符合 `foundry model list` 中的 ID）
-  - `addUserMessage`：將用戶訊息加入對話
-  - `maxCompletionTokens`：限制回應長度（節省資源）
-  - `temperature`：控制隨機程度（0.0 = 確定性，1.0 = 創意）
-- **API 呼叫**：送出符合 OpenAI 格式的請求給 Foundry Local
-- <strong>回應處理</strong>：安全擷取 AI 回應文字
-- <strong>錯誤處理</strong>：捕捉例外並包裝詳細錯誤訊息
-
-### 4. 專案相依性 (pom.xml)
-
-**主要相依性：**
-
-```xml
-<!-- Spring Boot - Application framework -->
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter</artifactId>
-    <version>${spring-boot.version}</version>
-</dependency>
-
-<!-- OpenAI Java SDK - For AI API calls -->
-<dependency>
-    <groupId>com.openai</groupId>
-    <artifactId>openai-java</artifactId>
-    <version>2.12.0</version>
-</dependency>
-
-<!-- Jackson - JSON processing -->
-<dependency>
-    <groupId>com.fasterxml.jackson.core</groupId>
-    <artifactId>jackson-databind</artifactId>
-    <version>2.17.0</version>
-</dependency>
-```
-
-**功能說明：**
-- **spring-boot-starter**：提供 Spring Boot 核心功能
-- **openai-java**：OpenAI 官方 Java SDK 用於 API 通訊
-- **jackson-databind**：負責 JSON 序列化／反序列化以便 API 呼叫
-
-## 整體運作流程
-
-執行應用程式時，完整流程如下：
-
-1. <strong>啟動</strong>：Spring Boot 啟動並讀取 `application.properties`
-2. <strong>服務建立</strong>：Spring 建立 `FoundryLocalService` 並注入設定值
-3. <strong>模型偵測</strong>：若未指定模型，服務自動呼叫 Foundry Local 的 `/v1/models` 並選擇第一個可用模型
-4. <strong>用戶端設定</strong>：`@PostConstruct` 初始化 OpenAI 用戶端連線至 Foundry Local
-5. <strong>示範執行</strong>：`CommandLineRunner` 在啟動後執行
-6. **AI 呼叫**：示範呼叫 `foundryLocalService.chat()` 發送測試訊息
-7. **API 請求**：服務組合並發送符合 OpenAI 規範的請求給 Foundry Local
-8. <strong>回應處理</strong>：擷取並回傳 AI 回應
-9. <strong>輸出</strong>：應用程式列印結果並結束
-
-## 設定 Foundry Local
-
-1. 依據 [先決條件](#先決條件) 中的說明安裝 Foundry Local。
-
-2. <strong>啟動服務</strong>（如果尚未運行）：
-   ```bash
-   foundry service start
-   ```
-
-3. <strong>檢查服務狀態</strong>，確認運行中並記下連接埠：
-   ```bash
-   foundry service status
-   ```
-
-4. <strong>下載並執行模型</strong>（首次執行時會下載，之後會快取）：
-   ```bash
-   foundry model run phi-4-mini
-   ```
-   這會打開互動式聊天介面，使用 Ctrl+C 可離開。模型會持續載入於服務中。
-
-   > **提示：** 執行 `foundry model list` 查看所有可用模型。將 `phi-4-mini` 替換為目錄中的任意別名（例如：較小且更快的模型 `qwen2.5-0.5b`）。
-
-5. **確認模型已載入：**
-   ```bash
-   foundry service ps
-   ```
-
-6. **如有需要，更新 `application.properties`：**
-   - 預設的 `base-url` (`http://localhost:5273/v1`) 是 CLI 預設連接埠。只有在 `foundry service status` 顯示不同連接埠時才更改。
-   - 模型會在啟動時 <strong>自動偵測</strong>，通常無須設定。
-
-   ```properties
-   foundry.local.base-url=http://localhost:5273/v1
-   # Model is auto-detected. Uncomment below to override:
-   # foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
-   ```
-
-## 執行應用程式
-
-### 步驟 1：確保 Foundry Local 中已有模型載入
-```bash
-foundry service ps
-```
-若未列出模型，請執行載入：
-```bash
-foundry model run phi-4-mini
-```
-
-### 步驟 2：建置並執行應用程式
-請在另一個終端機視窗執行：
-```bash
-cd 04-PracticalSamples/foundrylocal
+```powershell
+$env:FOUNDRY_LOCAL_BASE_URL = "http://127.0.0.1:5273/v1"
+$env:FOUNDRY_LOCAL_MODEL = "qwen2.5-0.5b-instruct-generic-cpu:4"
 mvn spring-boot:run
 ```
 
-或以 JAR 檔方式建置並執行：
-```bash
-mvn clean package
+或者執行已封裝的應用程式：
+
+```powershell
 java -jar target/foundry-local-spring-boot-0.0.1-SNAPSHOT.jar
 ```
 
-## 預期輸出
+唯一的 Java 進入點是 `com.example.Application`。它會列印所選的
+端點、實際模型 ID、提示及生成的回應，然後關閉 Spring
+內容及 HTTP 用戶端。推論失敗或缺少回應文字時，會以失敗狀態結束，
+而不會提供看似成功的佔位內容。
 
+### 設定
+
+| 環境變數 | 預設值 | 用途 |
+| --- | --- | --- |
+| `FOUNDRY_LOCAL_BASE_URL` | `http://127.0.0.1:5273/v1` | Loopback HTTP 端點，包括 `/v1` |
+| `FOUNDRY_LOCAL_MODEL` | 空白 | 確切模型 ID；否則選取唯一公布的模型 |
+| `FOUNDRY_LOCAL_PROMPT` | 一個關於本機模型的單句問題 | 主控台執行程式傳送的提示 |
+
+對應的 Spring 參數為 `--foundry.local.base-url=...`,
+`--foundry.local.model=...`，以及 `--foundry.local.prompt=...`.
+只接受 loopback HTTP 端點。遠端/雲端端點、內嵌
+認證資料、查詢字串，以及不含 `/v1` 的路徑都會被拒絕。
+
+只有在 `/v1/models` 恰好公布一個模型時，空白模型設定才會生效。
+模型已公布，不代表它已載入。如果公布了多個模型，
+請設定已載入模型的確切 ID，而不要依賴目錄排序。
+
+請求使用 `temperature=0`、150 個 token 的輸出上限、120 秒逾時，且
+不會自動重試。 `max_tokens` 這個請求欄位是刻意使用的：
+Foundry Local REST 合約支援此欄位，雖然 OpenAI Java 已將其標示為
+不建議用於較新的雲端模型。模型識別資訊來自設定或探索結果，
+而非模型對自身的描述。
+
+## 即時驗證
+
+本機伺服器執行期間，請執行所有測試，包括選擇性執行的即時測試。
+將端點的連接埠換成伺服器列印的數值。在 PowerShell 中，請為帶點號的
+Maven 屬性加上引號：
+
+```powershell
+mvn "-Dfoundry.local.live=true" "-Dfoundry.local.base-url=http://127.0.0.1:5273/v1" "-Dfoundry.local.model=qwen2.5-0.5b-instruct-generic-cpu:4" verify
 ```
-=== Foundry Local Demo ===
-Calling Foundry Local service...
-Sending message: Hello! Can you tell me what you are and what model you're running?
-Response from Foundry Local:
-Hello! I'm Phi, an AI developed by Microsoft. I can assist with a wide variety of 
-tasks including answering questions, helping with analysis, creative writing, coding, 
-and general conversation. How can I help you today?
-=========================
-```
 
-## 接下來步驟
+即時測試會呼叫 `Application.main`，提供事實「法國的首都是巴黎」，並要求回答城市名稱，然後斷言實際生成的文字
+是
+`Paris`。它會檢查語意結果，而不只是 HTTP 狀態是否成功。
 
-更多範例，請參考 [第 04 章：實用範例](../README.md)
+這是整合檢查，並非準確度基準測試。在驗證期間，此
+0.5B 模型在另一個「2 + 2」提示中，透過 Java 及直接 REST `3` 都回答了
+。未經獨立驗證前，請勿依賴它進行算術或事實判斷；計算請使用確定性工具。
+計算請使用確定性工具。
 
-## 故障排除
+## 疑難排解
 
-### 常見問題
+| 症狀 | 檢查項目 |
+| --- | --- |
+| 連線遭拒 | 等待就緒訊息；使用列印出的連接埠及 `/v1` 路徑。 |
+| 公布了多個模型 | 將 `FOUNDRY_LOCAL_MODEL` 設定為已載入模型的確切 ID。 |
+| 找不到模型 | 使用 `--list`，或明確允許透過 `--download`. |
+| GPU 提供者失敗或停滯 | 使用小型 CPU 模型。已快取的 GPU 模型仍需要其提供者。 |
+| CLI 仍在執行 `initializing` | 查看 `foundry server logs --lines 80`；停止背景常駐程式並使用 SDK 輔助程式。 |
+| NuGet TLS/下載失敗 | 修正網絡存取問題，或使用上文經驗證的 Windows x64 後備方案。請勿停用 TLS。 |
+| 連接埠已被佔用 | 使用 `--port 0` ，並以列印出的端點設定 Java。 |
+| 沒有選項或文字為空白 | 應用程式會刻意以失敗結束；請檢查模型及執行階段記錄。 |
 
-**「連線被拒絕」或「服務不可用」**
-- 檢查服務狀態：`foundry service status`
-- 必要時重啟服務：`foundry service restart`
-- 確認 `application.properties` 中的連接埠與 `foundry service status` 輸出相符
-- URL 必須以 `/v1` 結尾，例如：`http://localhost:5273/v1`
+## 原始碼及參考資料
 
-**啟動時顯示「找不到模型」**
-- 應用程式會自動偵測模型。請確保至少有一個模型已載入：`foundry service ps`
-- 若無模型載入，執行：`foundry model run phi-4-mini`
-- 若在 `application.properties` 覆寫了模型名稱，請確認與 `foundry model list` 相符
-
-**400 Bad Request 錯誤**
-- 確保 base URL 包含 `/v1`：`http://localhost:5273/v1`
-- 確保程式碼中使用 `maxCompletionTokens()` 而非已棄用的 `maxTokens()`
-
-**Maven 編譯錯誤**
-- 確認 Java 版本為 21 或更高：`java -version`
-- 清理並重新建置專案：`mvn clean compile`
-- 確保網路可下載相依性
-
-<strong>無法連接服務</strong>
-- 若出現 `Request to local service failed`，請執行：`foundry service restart`
-- 檢查已載入模型：`foundry service ps`
-- 查看服務日誌：`foundry service diag`
+- [Application.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/Application.java)：一次性 Spring Boot 執行程式。
+- [FoundryLocalService.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/FoundryLocalService.java)：具型別的探索及本機聊天完成請求。
+- [FoundryLocalServiceTest.java](../../../../04-PracticalSamples/foundrylocal/src/test/java/com/example/FoundryLocalServiceTest.java)：HTTP 合約、執行程式及即時測試。
+- [start-foundry.mjs](../../../../04-PracticalSamples/foundrylocal/scripts/start-foundry.mjs)：使用已快取模型選擇及清理功能的官方 SDK REST 伺服器。
+- [install-foundry-runtime.ps1](../../../../04-PracticalSamples/foundrylocal/scripts/install-foundry-runtime.ps1)：經驗證的 Windows x64 原生執行階段後備方案。
+- [application.properties](../../../../04-PracticalSamples/foundrylocal/src/main/resources/application.properties), [pom.xml](../../../../04-PracticalSamples/foundrylocal/pom.xml)，以及 [package.json](../../../../04-PracticalSamples/foundrylocal/package.json)：設定及相依項目。
+- [Foundry Local REST 整合](https://learn.microsoft.com/azure/foundry-local/how-to/how-to-integrate-with-inference-sdks).
+- [Foundry Local 2.0.1 版本及遷移說明](https://github.com/microsoft/Foundry-Local/releases/tag/v2.0.1).
+- [第 04 章：實用範例](../README.md).
 
 ---
 
 <!-- CO-OP TRANSLATOR DISCLAIMER START -->
-**免責聲明**：  
-本文件乃使用 AI 翻譯服務 [Co-op Translator](https://github.com/Azure/co-op-translator) 進行翻譯。雖然我們致力於翻譯的準確性，但請注意自動翻譯可能包含錯誤或不準確之處。原文以其母語版本為準，應視為權威來源。對於重要資訊，建議聘請專業人類翻譯。我們不對因使用本翻譯而導致的任何誤解或錯誤解讀承擔責任。
+**免責聲明**：
+本文件由 AI 翻譯服務 [Co-op Translator](https://github.com/Azure/co-op-translator) 翻譯而成。雖然我們致力於確保準確性，但請注意，機器自動翻譯可能包含錯誤或不準確之處。原始文件的母語版本應被視為權威來源。對於重要資訊，建議進行專業人工翻譯。我們不對因使用本翻譯而產生的任何誤解或誤釋承擔責任。
 <!-- CO-OP TRANSLATOR DISCLAIMER END -->

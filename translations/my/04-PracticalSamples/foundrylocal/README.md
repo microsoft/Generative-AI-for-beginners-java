@@ -1,354 +1,230 @@
 # Foundry Local Spring Boot သင်ခန်းစာ
 
-## အကြောင်းအရာအရင်းအမြစ်များ
+သင့်ကိုယ်ပိုင်စက်ပေါ်တွင် language model အသေးစားတစ်ခုကို လုပ်ဆောင်ပြီး OpenAI နှင့် ကိုက်ညီသော
+REST endpoint ကို Java console application မှ ခေါ်ဆိုပါ။ Azure ဖြန့်ချိခြင်း၊ Azure အကောင့်ဝင်ခြင်း၊
+cloud API key သို့မဟုတ် cloud inference ကို အသုံးမပြုပါ။ **GPT-5.6 Luna ကို Azure တွင်သာ ရရှိနိုင်သည်။ ၎င်းကို
+Foundry Local model အဖြစ် configure မလုပ်ပါနှင့်.**
 
-- [လိုအပ်ချက်များ](#လိုအပ်ချက်များ)
-- [ပရောဂျက်အနှစ်ချုပ်](#ပရောဂျက်-အနှစ်ချုပ်)
-- [ကုဒ်ကိုနားလည်ခြင်း](#ကုဒ်ကို-နားလည်ခြင်း)
-  - [1. အက်ပလီကေးရှင်း ဖန်တီးခြင်း (application.properties)](#1-အက်ပလီကေးရှင်း-ဖန်တီးခြင်း-applicationproperties)
-  - [2. အဓိက အက်ပလီကေးရှင်း ကလပ် (Application.java)](#2-အဓိက-အက်ပလီကေးရှင်း-ကလပ်-applicationjava)
-  - [3. AI ဝန်ဆောင်မှု အလွှာ (FoundryLocalService.java)](#3-ai-ဝန်ဆောင်မှု-အလွှာ-foundrylocalservicejava)
-  - [4. ပရောဂျက် တံဆိပ်များ (pom.xml)](#4-ပရောဂျက်-တံဆိပ်များ-pomxml)
-- [ဘာတွေကို ဘယ်လိုပေါင်းစပ်လုပ်ဆောင်ရလဲ](#ဘာတွေကို-ဘယ်လိုပေါင်းစပ်လုပ်ဆောင်ရလဲ)
-- [Foundry Local ကို စတင်တပ်ဆင်ခြင်း](#foundry-local-ကို-စတင်တပ်ဆင်ခြင်း)
-- [အက်ပလီကေးရှင်း ကို ဖွင့်ခြင်း](#အက်ပလီကေးရှင်း-ကို-ဖွင့်ခြင်း)
-- [မျှော်လင့်ထားသော ထွက်ရှိမှု](#မျှော်လင့်ထားသော-ထွက်ရှိမှု)
-- [နောက်တစ်ဆင့်များ](#နောက်တစ်ဆင့်များ)
-- [ပြဿနာဖြေရှင်းခြင်း](#ပြဿနာဖြေရှင်းခြင်း)
+## ဗားရှင်းများနှင့် ကြိုတင်လိုအပ်ချက်များ
 
+| အစိတ်အပိုင်း | ဗားရှင်း |
+| --- | --- |
+| Java | 21 နှင့်အထက် |
+| Maven | 3.6.3 နှင့်အထက် |
+| Spring Boot | 4.1.1 |
+| OpenAI Java SDK | 4.63.1 |
+| Foundry Local SDK (local REST server) | 2.0.1 |
+| Node.js (local REST server) | 20 နှင့်အထက် |
+| Foundry Local CLI (သီးခြားထုတ်ဝေမှု၊ ရွေးချယ်နိုင်သည်) | 0.10.3 အကြိုကြည့်ရှုဗားရှင်း |
 
-## လိုအပ်ချက်များ
+Spring Boot သည် Spring Framework၊ Jackson၊ JUnit နှင့် Maven plugin ဗားရှင်းများကို စီမံပေးသည်။
+ဤဥပမာတွင် Spring AI မဟုတ်ဘဲ OpenAI Java SDK ကို တိုက်ရိုက်အသုံးပြုထားသည်။ ယခင်က အသုံးမပြုတော့သော
+Spring AI milestone property နှင့် repository ကို ဖယ်ရှားထားသည်။
 
-ဤသင်ခန်းစာကို စတင်ခွင့်မပြုမီ သေချာပိုင်ဆိုင်ထားရမည့်ကိစ္စများမှာ-
+အကြံပြုထားသော စတင်အသုံးပြုမည့် model မှာ **Qwen 2.5 0.5B**, CPU ဗားရှင်း
+`qwen2.5-0.5b-instruct-generic-cpu:4` (catalog တွင် ခန့်မှန်းခြေ 822 MB).
+GPU execution provider များ လိုအပ်မှုကို ရှောင်ရှားနိုင်သည်။ ပံ့ပိုးပေးထားပြီး cache ထဲတွင်ရှိသော အခြား model အသေးစားများကို
+လည်း အတိအလင်း ရွေးချယ်နိုင်သည်။ Model နှင့် runtime တပ်ဆင်ရန် network access လိုအပ်သော်လည်း၊
+prompt များနှင့် inference ကို local တွင်သာ လုပ်ဆောင်သည်။ မရှိမဖြစ်မဟုတ်သော telemetry ကို ပိတ်ထားသည့်တိုင် Foundry Local သည်
+runtime ဆိုင်ရာ အနည်းဆုံး diagnostic အချက်အလက်များကို ထုတ်ပေးနိုင်သေးသည်။
 
-- **Java 21 သို့မဟုတ် အထက်** ကို စနစ်တွင် ထည့်သွင်းထားခြင်း
-- **Maven 3.6+** ကို ပရောဂျက် ဖန်တီးရန် အသုံးပြုခြင်း
-- **Foundry Local** ကို ထည့်သွင်းပြီး အလုပ်လုပ်နေခြင်း
+ဤနမူနာ directory မှ အောက်ပါ command များကို လုပ်ဆောင်ပါ။
 
-### **Foundry Local ထည့်သွင်းခြင်း:**
+## Java ကို build နှင့် test လုပ်ခြင်း
 
-> **မှတ်ချက်:** Foundry Local CLI ကို **Windows** နှင့် **macOS** တွင်သာ အသုံးပြုနိုင်သည်။ Linux သည် [Foundry Local SDKs](https://github.com/microsoft/Foundry-Local) (Python, JavaScript, C#, Rust) မှတဆင့် ထောက်ပံ့သည်။
-
-```bash
-# Windows (ဝင်းဒိုး)
-winget install Microsoft.FoundryLocal
-
-# macOS (မက်အိုအက်စ်)
-brew tap microsoft/foundrylocal
-brew install foundrylocal
+```powershell
+mvn clean verify
 ```
 
-ထည့်သွင်းမှုကို စစ်ဆေးပါ-
-```bash
+HTTP contract test များသည် ယာယီ loopback server တစ်ခုကို စတင်ပြီး အမှန်တကယ်
+OpenAI Java SDK ကို စမ်းသပ်သည်။ ၎င်းတို့က request serialization၊ model ရှာဖွေခြင်း၊ model ကို အတိအလင်း
+ရွေးချယ်ခြင်း၊ မရှင်းလင်းသော သို့မဟုတ် ပုံစံမမှန်သော model စာရင်းများ၊ HTTP အမှားများ၊ ဗလာတုံ့ပြန်မှုများ၊
+local-only URL များနှင့် command-line အမှားများကို ဆက်လက်ဖော်ပြခြင်းတို့ကို စမ်းသပ်သည်။ Model သို့မဟုတ်
+Maven dependency များ တပ်ဆင်ခြင်းမှအပ network access မလိုအပ်ပါ။ live test ကို ရွေးချယ်ဖွင့်နိုင်သည်။
+
+## local model ကို စတင်အသုံးပြုခြင်း
+
+### အကြံပြုထားသည်- သတ်မှတ်ထားသော SDK server
+
+မူရင်း Foundry Local Java SDK မရှိပါ။ Node.js helper အသေးစားသည်
+တရားဝင် SDK ၏ REST server ကို လက်ခံပေးသည်။ Application နှင့် chat request ကိုမူ Java ဖြင့် လုပ်ဆောင်သည်။
+
+သတ်မှတ်ထားသော runtime dependency များကို တပ်ဆင်ပါ-
+
+```powershell
+npm ci
+```
+
+Windows x64 သည် SDK ၏ native install အတွင်း NuGet ကို မချိတ်ဆက်နိုင်ပါက ပေးထားသော
+အစားထိုးနည်းကို အသုံးပြုပါ။ ၎င်းသည် ကိုက်ညီသော တရားဝင် GitHub runtime archive ကို ဒေါင်းလုဒ်လုပ်ပြီး၊
+release ၏ SHA-256 digest ကို စစ်ဆေးကာ DLL များကို native addon ဘေးတွင် ထားပေးသည်။ ၎င်းသည်
+TLS validation ကို မပိတ်ပါ၊ အထူးခွင့်ပြုချက်လည်း မလိုအပ်သလို SDK source ကိုလည်း မပြင်ဆင်ပါ။
+
+```powershell
+npm ci --ignore-scripts
+pwsh -File ./scripts/install-foundry-runtime.ps1
+```
+
+ဤစက်တွင် cache ထဲရှိပြီးသား model များကို စာရင်းပြပါ-
+
+```powershell
+npm run start:foundry -- --list
+```
+
+ပထမအကြိမ် လုပ်ဆောင်ရာတွင် CPU model အသေးစားကို ဒေါင်းလုဒ်လုပ်ရန် အတိအလင်း ခွင့်ပြုပါ-
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --download --port 5273
+```
+
+နောက်တစ်ကြိမ် လုပ်ဆောင်ရာတွင် `--download` cache ထဲရှိ model ကိုသာ အသုံးပြုရန် ၎င်းကို ချန်လှပ်ပါ-
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --port 5273
+```
+
+helper သည် ကိုက်ညီသော cache ထဲရှိ model ကို ဦးစားပေးပြီး alias သို့မဟုတ် variant ID အတိအကျကို လက်ခံကာ၊
+မရှိသော model ကို `--download` မပေးထားပါက ငြင်းပယ်သည်။ လိုအပ်သည့်အခါ ရွေးချယ်ထားသော model ၏
+execution provider ကိုသာ မှတ်ပုံတင်သည်။ Cache ထဲရှိ GPU variant များတွင် ကိုက်ညီသော execution-provider package များနှင့်
+driver များ လိုအပ်နိုင်သေးသည်။
+
+port 5273 ကို အခြားလုပ်ငန်းစဉ်က အသုံးပြုနေပါက၊ `--port 0` ရရှိနိုင်သော port တစ်ခုကို သတ်မှတ်ပေးပါ။ အသင့်ဖြစ်သောအခါ helper သည်
+`FOUNDRY_LOCAL_BASE_URL`အတိအကျဖြစ်သော `FOUNDRY_LOCAL_MODEL` ID နှင့် ၎င်း၏ PID ကို ထုတ်ပြသည်။
+Java တွင် ထုတ်ပြထားသော endpoint ကို အသုံးပြုပါ။ Java ကို လုပ်ဆောင်နေစဉ် ဤ terminal ကို ဖွင့်ထားပါ။
+**Ctrl+C** သည် REST server ကို ရပ်ပြီး model ကို လွှတ်ပေးသည်။
+
+မူရင်း cache မှာ `~/.foundry/cache/models`ဖြစ်သည်။ `FOUNDRY_LOCAL_CACHE_DIR` ကို သတ်မှတ်၍
+အခြားရှိပြီးသား cache တစ်ခုကို အသုံးပြုပါ။ Log များနှင့် helper state ကို ဤနမူနာ၏
+`target/foundry-local` directory အောက်တွင် ရေးသားသည်။ လုပ်ဆောင်ခြင်းမပြုမီ helper ကို ရပ်ပါ `mvn clean`.
+
+### ရွေးချယ်နိုင်သည်- Foundry Local CLI
+
+CLI နှင့် SDK တို့၏ release များသည် သီးခြားစီဖြစ်သည်- CLI **0.10.3** တွင် SDK **1.2.4**;
+ပါဝင်သည်။ အထက်ပါ helper သည် SDK **2.0.1**. ကို အသုံးပြုသည်။ နောက်ဆုံးထွက် CLI ကို တပ်ဆင်ခြင်းဖြင့်
+နောက်ဆုံးထွက် language SDK ကို တပ်ဆင်ပေးမည်မဟုတ်ပါ။ ကြည့်ရန် [CLI release မှတ်တမ်းများ](https://github.com/microsoft/Foundry-Local/releases/tag/cli-preview-0.10.3).
+
+Windows တွင် CLI မရှိပါက အသုံးပြုသူတစ်ဦးချင်းအတွက် တပ်ဆင်သည့် command ကို အသုံးပြုပါ-
+
+```powershell
+winget install --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+```
+
+သို့မဟုတ် ရှိပြီးသား တပ်ဆင်မှုကို အဆင့်မြှင့်ပါ-
+
+```powershell
+winget upgrade --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
 foundry --version
 ```
 
-## ပရောဂျက် အနှစ်ချုပ်
+CLI 0.10.x တွင် ယခင် `foundry service` command များအစား command အသစ်များကို အသုံးပြုသည်။ `foundry server`:
 
-ဤပရောဂျက်တွင် အဓိက အစိတ်အပိုင်းလေးခု ပါဝင်သည်-
-
-1. **Application.java** - အဓိက Spring Boot အက်ပလီကေးရှင်း ဝင်ကြေး
-2. **FoundryLocalService.java** - AI ဆက်သွယ်မှု ကို ကိုင်တွယ်သည့် ဝန်ဆောင်မှုအလွှာ
-3. **application.properties** - Foundry Local ဆက်သွယ်မှု ဖန်တီးရန် ကွန်ဖစ်ဂျာရေးရှင်း
-4. **pom.xml** - Maven တံဆိပ်များနှင့် ပရောဂျက် ဖန်တီးမှု
-
-## ကုဒ်ကို နားလည်ခြင်း
-
-### 1. အက်ပလီကေးရှင်း ဖန်တီးခြင်း (application.properties)
-
-**ဖိုင်:** `src/main/resources/application.properties`
-
-```properties
-foundry.local.base-url=http://localhost:5273/v1
-# foundry.local.model is auto-detected from Foundry Local. Set it here to override:
-# foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
+```powershell
+foundry server start --port 5273
+foundry cache list
+foundry model load qwen2.5-0.5b-instruct-generic-cpu:4
+foundry server status --output json
 ```
 
-**ဤသည်က ဆောင်ရွက်သည့်အရာ-**
-- **base-url**: Foundry Local အလုပ်လုပ်နေရာကို ဖော်ပြသည်၊ OpenAI API ကို လိုက်လံစပ်ဆက်နိုင်ရန် `/v1` လမ်းကြောင်းပါရှိသည်။ပုံမှန်ပေါ့(Port) သည် `5273` ဖြစ်သည်။ ပေါ့အခြားမဆိုရင် `foundry service status` ဖြင့် စစ်ဆေးပါ။
-- **model** (စိတ်ကြိုက်): စာသားထုတ်လုပ်ရန် အသုံးပြုမည့် AI မော်ဒယ် အမည် ဖြစ်သည်။ **ပုံမှန်အားဖြင့် အက်ပလီကေးရှင်း သည် Foundry Local မှ `/v1/models` endpoint ကို စတင်သုံးစွဲချိန်မှာ မော်ဒယ်ကို အလိုအလျောက် ရှာဖွေရန်ကြိုးစားသည်၊ ထို့ကြောင့် သင့်အနေဖြင့် သတ်မှတ်ရန် မလိုအပ်ပါ။ အသုံးပြုလိုပါက သတ်မှတ်တိုင်းထည့်နိုင်ပါသည်။**
+`model load` သည် ဒေါင်းလုဒ်လုပ်ပြီးသား model တစ်ခု လိုအပ်သည်။ စစ်ဆေးရန် `foundry model --help` ဒေါင်းလုဒ် command များအတွက်
+status output တွင် ဖော်ပြထားသော အမှန်တကယ် endpoint ကို အသုံးပြုပါ။ မဟုတ်ပါက CLI သည်
+အလိုအလျောက် သတ်မှတ်ပေးထားသော port ကို မူရင်းအဖြစ် အသုံးပြုသည်။ CLI နှင့် SDK helper ကို port တစ်ခုတည်းတွင်
+မစတင်ပါနှင့်။ ပြီးဆုံးသည့်အခါ-
 
-**အဓိက အတွင်းရေးအယူအဆ:** Spring Boot သည် ဤ properties များကို အလိုအလျောက်ထည့်သွင်းပြီး `@Value` annotation အားဖြင့် အသုံးပြုနိုင်ရန် ပြင်ဆင်ပေးသည်။
-
-### 2. အဓိက အက်ပလီကေးရှင်း ကလပ် (Application.java)
-
-**ဖိုင်:** `src/main/java/com/example/Application.java`
-
-```java
-@SpringBootApplication
-public class Application {
-    public static void main(String[] args) {
-        SpringApplication app = new SpringApplication(Application.class);
-        app.setWebApplicationType(WebApplicationType.NONE);  // ဝဘ်ဆာဗာမလိုအပ်ပါ။
-        app.run(args);
-    }
+```powershell
+foundry server stop
 ```
 
-**ဤသို့ ဆောင်ရွက်သည်-**
-- `@SpringBootApplication` သည် Spring Boot အလိုအလျောက် ဆက်တင်ဖွင့်ခြင်းကို ခွင့်ပြုသည်
-- `WebApplicationType.NONE` သည် ဤအက်ပလီကေးရှင်းသည် command-line အမျိုးအစားဖြစ်ပြီး ဝဘ်ဆိုက် အမျိုးအစားမဟုတ်ကြောင်း ဖော်ပြသည်
-- main method သည် Spring အက်ပလီကေးရှင်းကို စတင်ပြေးဆွဲသည်
+## Java application ကို လုပ်ဆောင်ခြင်း
 
-**Demo Runner အကြောင်း:**
-```java
-@Bean
-public CommandLineRunner foundryLocalRunner(FoundryLocalService foundryLocalService) {
-    return args -> {
-        System.out.println("=== Foundry Local Demo ===");
-        System.out.println("Calling Foundry Local service...");
-        
-        String testMessage = "Hello! Can you tell me what you are and what model you're running?";
-        System.out.println("Sending message: " + testMessage);
-        
-        String response = foundryLocalService.chat(testMessage);
-        System.out.println("Response from Foundry Local:");
-        System.out.println(response);
-        System.out.println("=========================");
-    };
-}
-```
+ဒုတိယ terminal တစ်ခုတွင် endpoint နှင့် သင့် server က ထုတ်ပြထားသော model ID အတိအကျကို သတ်မှတ်ပါ-
 
-**ဤသည်သည်-**
-- `@Bean` သည် Spring အင်အားဖြင့် စီမံခန့်ခွဲမည့် အစိတ်အပိုင်းတခု ဖန်တီးသည်
-- `CommandLineRunner` သည် Spring Boot စပြီးချိန်တွင် ကုဒ်အချို့ကို အသုံးပြုရန် လည်ပတ်ခြင်း
-- `foundryLocalService` ကို Spring မှ အလိုအလျှောက် ထည့်သွင်းပေးသည် (dependency injection)
-- AI သို့ စမ်းသပ်စာတမ်းပို့ပြီး တုံ့ပြန်ချက်ကို ပြသည်
-
-### 3. AI ဝန်ဆောင်မှု အလွှာ (FoundryLocalService.java)
-
-**ဖိုင်:** `src/main/java/com/example/FoundryLocalService.java`
-
-#### ဖန်တီးမှု ထည့်သွင်းခြင်း:
-```java
-@Service
-public class FoundryLocalService {
-    
-    @Value("${foundry.local.base-url:http://localhost:5273/v1}")
-    private String baseUrl;
-    
-    @Value("${foundry.local.model:}")
-    private String model;    // ဖန်တီးထားသော အလုပ်မရှိပါက အလိုအလျောက် သိရှိသည်
-```
-
-**ဤသည်သည်-**
-- `@Service` သည် ဤကလပ်ကို Spring တွင် စီးပွားရေး လုပ်ဆောင်ချက် ထုတ်ပေးသူအဖြစ် ဖော်ပြသည်
-- `@Value` သည် application.properties မှ ကွန်ဖစ်ဂျာချက် တန်ဖိုးများ ထည့်သွင်းပေးသည်
-- မော်ဒယ်ကို ဧရိယာအဖြစ် '' (ထောင့်စွန်း) ချထားခြင်းဖြင့် Foundry Local မှ အသင့်မရိုက်သည့် မော်ဒယ်ကို စတင်အသုံးပြုချိန်တွင် အလိုအလျောက် တွေ့ရှိပေးရန် ဖွင့်ထားသည်။ ထို့ကြောင့် မည်သည့် မော်ဒယ်မဆို Foundry Local တွင် တင်ထားပါက လက်လျှော်နဲ့ အလုပ်လုပ်နိုင်သည်။
-
-#### Client စတင်ဖန်တီးခြင်း:
-```java
-@PostConstruct
-public void init() {
-    // ပုံသေမျဉ်းကို သတ်မှတ်ထားသောကိရိယာမရှိလျှင် Foundry Local မှ အလိုအလျောက် တွေ့ရှိပါသည်
-    if (model == null || model.isBlank()) {
-        model = detectModel();
-    }
-
-    this.openAIClient = OpenAIOkHttpClient.builder()
-            .baseUrl(baseUrl)                // အခြေခံ URL တွင် ဦးစွာ /v1 ကို ဖြည့်သွင်းထားပြီးဖြစ်သည်
-            .apiKey("not-needed")            // ဒေသခံဆာဗာတွင် အမှန်တကယ် API key မလိုအပ်ပါ။
-            .build();
-}
-```
-
-**အကျိုးသက်ရောက်မှု:**
-- `@PostConstruct` သည် Spring သည် ဝန်ဆောင်မှုကို ဖန်တီးပြီးနောက် ဒီ method ကို ခေါ်သုံးသည်
-- မော်ဒယ် မသတ်မှတ်ထားပါက Foundry Local ၏ `/v1/models` endpoint သို့ မေးမြန်းပြီး ပထမဆုံး အမှတ်တံဆိပ်ရှိ မော်ဒယ်ကို ရွေးချယ်သည်
-- OpenAI client ကို သင့် Foundry Local အင်စတန်စ်အား ဦးတည် ဖန်တီးသည်
-- application.properties ၏ base URL တွင် ကြုံတွေ့ရသော `/v1` ပါရှိခြင်းကြောင့် OpenAI API နှင့် ကိုက်ညီမှု ရှိနေသည်
-- လုပ်ငန်းတိုးတက်မှုအတွက် API key ကို "not-needed" ဟု သတ်မှတ်ထားသည်၊ ဒါကတော့ ဒေသတွင်း ဖွံ့ဖြိုးမှုအတွက် မှတ်ပုံတင်မလိုအပ်ခြင်း ဖြစ်သည်
-
-#### စကားဝိုင်းနည်းလမ်း:
-```java
-public String chat(String message) {
-    try {
-        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
-                .model(model)                    // အသုံးပြုမည့် AI မော်ဒယ်
-                .addUserMessage(message)         // သင်၏မေးခွန်း/တုံ့ပြန်ချက်
-                .maxCompletionTokens(150)        // တုံ့ပြန်ချက်အရှည်ကို ကန့်သတ်ပါ
-                .temperature(0.7)                // ဖန်တီးမှုလွယ်ကူမှုကို ထိန်းချုပ်ပါ (0.0-1.0)
-                .build();
-        
-        ChatCompletion chatCompletion = openAIClient.chat().completions().create(params);
-        
-        // API များ၏ရလဒ်မှ AI ၏တုံ့ပြန်ချက်ကို ထုတ်ယူပါ
-        if (chatCompletion.choices() != null && !chatCompletion.choices().isEmpty()) {
-            return chatCompletion.choices().get(0).message().content().orElse("No response found");
-        }
-        
-        return "No response content found";
-    } catch (Exception e) {
-        throw new RuntimeException("Error calling chat completion: " + e.getMessage(), e);
-    }
-}
-```
-
-**ဤဆောင်ရွက်ချက်များ-**
-- **ChatCompletionCreateParams**: AI တောင်းဆိုမှု အတွက် ကွန်ဖစ်ဂျာရေးရှင်း
-  - `model`: ဘယ် AI မော်ဒယ်ကို အသုံးပြုမည်ကို သတ်မှတ်သည် (foundry model list မှ တိတိကျကျ မော်ဒယ် ID နှင့်ကိုက်ညီရမည်)
-  - `addUserMessage`: သင့် စကားကို စကားဝိုင်းထဲ ထည့်သွင်းသည်
-  - `maxCompletionTokens`: တုံ့ပြန်ချက်မှာ အသုံးပြုနိုင်သည့် အတွေ့အကြုံ ကန့်သတ်ချက် (အရင်းအမြစ် စွမ်းဆောင်ချက် ထိန်းသိမ်းခြင်း)
-  - `temperature`: ကိစ္စများမှ တုံ့ပြန်မှု ခြားနားမှု ကို ထိန်းချုပ်သည် (0.0 = တိကျသေချာ, 1.0 = ဖန်တီးမှု)
-- **API ခေါ်ယူမှု**: Foundry Local သို့ တောင်းဆိုမှု ပေးပို့သည်
-- **တုံ့ပြန်မှု ကိုင်တွယ်မှု**: AI ၏ စာသား တုံ့ပြန်ချက်ကို လုံခြုံစိတ်ချစွာ ရယူသည်
-- **အမှား ကိုင်တွယ်မှု**: အမှားများ ဖြစ်ပေါ်ပါက ရှင်းလင်းသော အမှားစာတမ်းဖြင့် ချုပ်ဆိုသည်
-
-### 4. ပရောဂျက် တံဆိပ်များ (pom.xml)
-
-**အဓိက တံဆိပ်များ:**
-
-```xml
-<!-- Spring Boot - Application framework -->
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter</artifactId>
-    <version>${spring-boot.version}</version>
-</dependency>
-
-<!-- OpenAI Java SDK - For AI API calls -->
-<dependency>
-    <groupId>com.openai</groupId>
-    <artifactId>openai-java</artifactId>
-    <version>2.12.0</version>
-</dependency>
-
-<!-- Jackson - JSON processing -->
-<dependency>
-    <groupId>com.fasterxml.jackson.core</groupId>
-    <artifactId>jackson-databind</artifactId>
-    <version>2.17.0</version>
-</dependency>
-```
-
-**ဤတံဆိပ်များ၏ လုပ်ဆောင်ချက်-**
-- **spring-boot-starter**: Spring Boot ၏ အခြေခံ လုပ်ဆောင်ချက်ပေးခြင်း
-- **openai-java**: API ဆက်သွယ်မှုအတွက် ပုံမှန် OpenAI Java SDK
-- **jackson-databind**: API ကနေ JSON သိုလှောင်မှုနှင့် ဖြန့်ဝေမှု ကိုင်တွယ်ပေးခြင်း
-
-## ဘာတွေကို ဘယ်လိုပေါင်းစပ်လုပ်ဆောင်ရလဲ
-
-အက်ပလီကေးရှင်းကို အလုပ်ဖြစ်စဉ်လုံးဝ သေချာ လိုက်နာမှု-
-
-1. **စတင်ခြင်း**: Spring Boot သည် application.properties ကို ဖတ်ရှုသည်
-2. **ဝန်ဆောင်မှု ဖန်တီးမှု**: Spring သည် FoundryLocalService ကို ဖန်တီးပြီး ကွန်ဖစ်ဂျာတို့ ထည့်သွင်းသည်
-3. **မော်ဒယ် ရှာဖွေရေး**: မော်ဒယ် သတ်မှတ်မထားပါက Foundry Local ၏ `/v1/models` endpoint မှ ပထမဆုံး မော်ဒယ်ကို အလိုအလျောက် ရွေးချယ်သည်
-4. **Client စတင်ခြင်း**: `@PostConstruct` သည် OpenAI client ကို Foundry Local နေရာသို့ ချိတ်ဆက်ရန် စတင်သည်
-5. **Demo လုပ်ဆောင်ချက်**: `CommandLineRunner` သည် စတင်ပြီးနောက် ပြေးဆွဲသည်
-6. **AI ခေါ်ဆိုခြင်း**: သင့် demo တွင် foundryLocalService.chat() ဖြင့် စမ်းသပ်စာတမ်း ပို့သည်
-7. **API တောင်းဆိုခြင်း**: ဝန်ဆောင်မှုသည် OpenAI အတိုင်းစာမျက်နှာဖြင့် Foundry Local သို့ တောင်းဆိုသည်
-8. **တုံ့ပြန်မှု ကိုင်တွယ်ခြင်း**: ဝန်ဆောင်မှုသည် AI တုံ့ပြန်မှုကို ကောက်ယူသည်
-9. **ပြသခြင်း**: အက်ပလီကေးရှရှင်း သည် တုံ့ပြန်ချက်ကို မျက်နှာပြင်တွင် ပုံနှိပ် ပြီး ထွက်ခွာသည်
-
-## Foundry Local ကို စတင်တပ်ဆင်ခြင်း
-
-1. [လိုအပ်ချက်များ](#လိုအပ်ချက်များ) အပိုင်းအတိုင်း Foundry Local ကို ထည့်သွင်းပါ။
-
-2. ဝန်ဆောင်မှုကို စတင်ပါ (အလုပ်မဖြစ်မှု ရှိပါက):
-   ```bash
-   foundry service start
-   ```
-
-3. ဝန်ဆောင်မှု အခြေအနေကို စစ်ဆေးပြီး ပေါ့ကို မှတ်သားပါ:
-   ```bash
-   foundry service status
-   ```
-
-4. မော်ဒယ်ကို ဒေါင်းလုပ်လုပ်ပြီး အလုပ်လုပ်ချိန် (ပထမဆုံး အလုပ်ခွင့်မှာ ဒေါင်းလုပ်ကျရောက်မည်၊ နောက်တစ်ကြိမ်များအတွက် cache ထားမည်):
-   ```bash
-   foundry model run phi-4-mini
-   ```
-   ဤသည်သည် အပြန် အလှန် စကားဝိုင်း အစည်းအဝေး ပြုလုပ်ပါမည်။ ထွက်ရန် `Ctrl+C` နည်းဖြင့် ထွက်နိုင်သည်။ မော်ဒယ်သည် ဝန်ဆောင်မှုတွင် တင်ထားနေပါသည်။
-
-   > **အကြံပြုချက်:** `foundry model list` ကို ချိတ်ဆက်ရင် မော်ဒယ်အားလုံးကို ကြည့်ရှုနိုင်သည်။ `phi-4-mini` ကို မလိုအပ်သော အစားထိုးအသုံးပြုနိုင်သည် (ဥပမာ၊ အသေး/အမြန်မော်ဒယ်များအတွက် `qwen2.5-0.5b`)
-
-5. မော်ဒယ်တင်ထားမှု စစ်ဆေးရန်:
-   ```bash
-   foundry service ps
-   ```
-
-6. လိုအပ်ပါက `application.properties` ကို အပ်ဒိတ်လုပ်ပါ-
-   - ပုံမှန် `base-url` (`http://localhost:5273/v1`) သည် ပုံမှန် CLI ပေါ့နှင့် ကိုက်ညီသည်။ `foundry service status` မှာ အခြားပေါ့နိုင်လျှင် သာလွန်လုပ်ရန်သာ။
-   - မော်ဒယ်သည် စတင်ခြင်းအတွက် **အလိုအလျောက် ရှာဖွေရေးဖြစ်သည်** — ကိုယ်တိုင် သတ်မှတ်စရာ မလိုပါ။
-
-   ```properties
-   foundry.local.base-url=http://localhost:5273/v1
-   # Model is auto-detected. Uncomment below to override:
-   # foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
-   ```
-
-## အက်ပလီကေးရှင်း ကို ဖွင့်ခြင်း
-
-### အဆင့် 1: Foundry Local တွင် မော်ဒယ် တင်ထားပြီးကြောင်း သေချာပါစေ
-```bash
-foundry service ps
-```
-မော်ဒယ် မတွေ့ရင် တင်ပါ-
-```bash
-foundry model run phi-4-mini
-```
-
-### အဆင့် 2: အက်ပလီကေးရှင်း ကို တည်ဆောက်ပြီး ပြေးဆွဲခြင်း
-အခြား terminal တစ်ခုမှ-
-```bash
-cd 04-PracticalSamples/foundrylocal
+```powershell
+$env:FOUNDRY_LOCAL_BASE_URL = "http://127.0.0.1:5273/v1"
+$env:FOUNDRY_LOCAL_MODEL = "qwen2.5-0.5b-instruct-generic-cpu:4"
 mvn spring-boot:run
 ```
 
-သို့မဟုတ် JAR အဖြစ် တည်ဆောက်ပြီး ပြေးပါ-
-```bash
-mvn clean package
+သို့မဟုတ် package လုပ်ထားသော application ကို လုပ်ဆောင်ပါ-
+
+```powershell
 java -jar target/foundry-local-spring-boot-0.0.1-SNAPSHOT.jar
 ```
 
-## မျှော်လင့်ထားသော ထွက်ရှိမှု
+တစ်ခုတည်းသော Java entrypoint မှာ `com.example.Application`ဖြစ်သည်။ ၎င်းသည် ရွေးချယ်ထားသော
+endpoint၊ အမှန်တကယ် model ID၊ prompt နှင့် ထုတ်ပေးသောတုံ့ပြန်ချက်ကို ပြီးနောက် Spring context နှင့် HTTP client ကို
+ပိတ်ပေးသည်။ Inference မအောင်မြင်ခြင်း သို့မဟုတ် တုံ့ပြန်မှုစာသား မရှိခြင်းသည်
+အောင်မြင်သယောင်ပြသည့် placeholder အစား failure exit ကို ဖြစ်စေသည်။
 
+### Configuration
+
+| ပတ်ဝန်းကျင် variable | မူရင်းတန်ဖိုး | ရည်ရွယ်ချက် |
+| --- | --- | --- |
+| `FOUNDRY_LOCAL_BASE_URL` | `http://127.0.0.1:5273/v1` | Loopback HTTP endpoint၊ အပါအဝင် `/v1` |
+| `FOUNDRY_LOCAL_MODEL` | ဗလာ | Model ID အတိအကျ၊ မဟုတ်ပါက ကြော်ငြာထားသော model တစ်ခုတည်းကို ရွေးချယ်မည် |
+| `FOUNDRY_LOCAL_PROMPT` | local model များအကြောင်း မေးခွန်းတစ်ကြောင်း | console runner က ပို့သော prompt |
+
+အလားတူ Spring argument များမှာ `--foundry.local.base-url=...`,
+`--foundry.local.model=...`နှင့် `--foundry.local.prompt=...`.
+Loopback HTTP endpoint များကိုသာ လက်ခံသည်။ အဝေးရှိ/cloud endpoint များ၊ ထည့်သွင်းထားသော
+အထောက်အထားများ၊ query string များနှင့် `/v1` မပါသော path များကို ပယ်ချသည်။
+
+Model setting ဗလာဖြင့် အလုပ်လုပ်နိုင်ရန် `/v1/models` က model တစ်ခုတည်းကိုသာ ကြော်ငြာထားရမည်။
+ကြော်ငြာထားသော model သည် အမှန်တကယ် load လုပ်ထားသည်ဟု မဆိုလိုပါ။ Model အများအပြားကို ကြော်ငြာထားပါက၊
+catalog အစီအစဉ်ကို အားကိုးမည့်အစား load လုပ်ထားသော ID အတိအကျကို သတ်မှတ်ပါ။
+
+Request များတွင် `temperature=0`၊ output အများဆုံး 150 token၊ timeout 120 စက္ကန့်နှင့်
+အလိုအလျောက် retry များ မပါဝင်ပါ။ `max_tokens` request field ကို ရည်ရွယ်ချက်ရှိရှိ အသုံးပြုထားခြင်းဖြစ်သည်။ ၎င်းကို
+Foundry Local REST contract က ပံ့ပိုးသော်လည်း OpenAI Java သည် cloud model အသစ်များအတွက်
+ထို field ကို မသုံးရန် သတ်မှတ်ထားသည်။ Model ၏ အထောက်အထားကို configuration သို့မဟုတ် ရှာဖွေမှုမှ ရယူပြီး၊
+model ကိုယ်တိုင်၏ ပြောဆိုချက်များမှ ရယူခြင်းမဟုတ်ပါ။
+
+## တိုက်ရိုက်စမ်းသပ်အတည်ပြုခြင်း
+
+local server လုပ်ဆောင်နေချိန်တွင် ရွေးချယ်ဖွင့်နိုင်သော live test အပါအဝင် test အားလုံးကို လုပ်ဆောင်ပါ။
+Endpoint ၏ port ကို သင့် server က ထုတ်ပြသောတန်ဖိုးဖြင့် အစားထိုးပါ။ PowerShell တွင် dot ပါသော
+Maven property များကို ကိုးကားအမှတ်အသားဖြင့် ရေးပါ-
+
+```powershell
+mvn "-Dfoundry.local.live=true" "-Dfoundry.local.base-url=http://127.0.0.1:5273/v1" "-Dfoundry.local.model=qwen2.5-0.5b-instruct-generic-cpu:4" verify
 ```
-=== Foundry Local Demo ===
-Calling Foundry Local service...
-Sending message: Hello! Can you tell me what you are and what model you're running?
-Response from Foundry Local:
-Hello! I'm Phi, an AI developed by Microsoft. I can assist with a wide variety of 
-tasks including answering questions, helping with analysis, creative writing, coding, 
-and general conversation. How can I help you today?
-=========================
-```
 
-## နောက်တစ်ဆင့်များ
+live test သည် `Application.main`ကို ခေါ်ပြီး “မြို့တော်သည်
+France ဖြစ်ပြီး Paris ဖြစ်သည်” ဟူသော အချက်ကို ပေးကာ မြို့ကို မေးပြီး အမှန်တကယ် ထုတ်ပေးသောစာသားသည်
+`Paris`ဖြစ်ကြောင်း အတည်ပြုသည်။ ၎င်းသည် HTTP status အောင်မြင်ရုံသာမက အဓိပ္ပာယ်ဆိုင်ရာ ရလဒ်ကို စစ်ဆေးသည်။
 
-ပိုပြီး ဥပမာများအတွက် [အခန်း 04: လက်တွေ့နမူနာများ](../README.md) ကို ကြည့်ပါ။
+ဤသည် integration စစ်ဆေးမှုဖြစ်ပြီး တိကျမှန်ကန်မှုကို စံနှုန်းတိုင်းတာခြင်း မဟုတ်ပါ။ စမ်းသပ်စဉ်တွင် ဤ
+0.5B model သည် သီးခြား "2 + 2" prompt ကို `3` ဟု Java နှင့် တိုက်ရိုက်
+REST နှစ်မျိုးစလုံးမှတစ်ဆင့် ဖြေဆိုခဲ့သည်။ သီးခြားစစ်ဆေးအတည်ပြုခြင်းမရှိဘဲ ဂဏန်းတွက်ချက်မှု သို့မဟုတ် အချက်အလက်တိကျမှုအတွက် ၎င်းကို အားမကိုးပါနှင့်။
+တွက်ချက်မှုများအတွက် သတ်မှတ်ရလဒ်ပေးသော tool များကို အသုံးပြုပါ။
 
 ## ပြဿနာဖြေရှင်းခြင်း
 
-### ရိုးရိုးရှင်းရှင်း ပြဿနာများ
+| တွေ့ရှိရသော လက္ခဏာ | စစ်ဆေးရန် |
+| --- | --- |
+| ချိတ်ဆက်မှုကို ငြင်းပယ်သည် | အသင့်ဖြစ်ကြောင်းစာကို စောင့်ပါ။ ဖော်ပြထားသော port နှင့် `/v1` path ကို အသုံးပြုပါ။ |
+| Model အများအပြားကို ကြော်ငြာထားသည် | ကို သတ်မှတ်၍ `FOUNDRY_LOCAL_MODEL` load လုပ်ထားသော model ၏ ID အတိအကျကို အသုံးပြုပါ။ |
+| Model မရှိပါ | ကို အသုံးပြုပါ `--list`သို့မဟုတ် `--download`. |
+| ဖြင့် ဒေါင်းလုဒ်လုပ်ခွင့်ကို အတိအလင်းပြုပါ။ | GPU provider အလုပ်မလုပ် သို့မဟုတ် ရပ်တန့်နေသည် |
+| CPU model အသေးစားကို အသုံးပြုပါ။ Cache ထဲရှိ GPU model တွင်လည်း ၎င်း၏ provider လိုအပ်နေသေးသည်။ `initializing` | CLI သည် ဆက်လက်လည်ပတ်နေသည် `foundry server logs --lines 80`ကို ဖတ်ပါ။ Daemon ကို ရပ်ပြီး SDK helper ကို အသုံးပြုပါ။ |
+| NuGet TLS/ဒေါင်းလုဒ် မအောင်မြင်ပါ | ကွန်ရက်ချိတ်ဆက်မှုကို ပြင်ဆင်ပါ သို့မဟုတ် အထက်ပါ စစ်ဆေးအတည်ပြုပြီးသော Windows x64 အစားထိုးနည်းကို အသုံးပြုပါ။ TLS ကို မပိတ်ပါနှင့်။ |
+| Port ကို အခြားလုပ်ငန်းစဉ်က အသုံးပြုနေသည် | ကို အသုံးပြုပြီး `--port 0` Java ကို ဖော်ပြထားသော endpoint ဖြင့် configure လုပ်ပါ။ |
+| ရွေးချယ်စရာမရှိခြင်း သို့မဟုတ် စာသားဗလာဖြစ်ခြင်း | App သည် ရည်ရွယ်ချက်ရှိရှိ အလုပ်မအောင်မြင်စေသည်။ Model နှင့် runtime log များကို စစ်ဆေးပါ။ |
 
-**"Connection refused" သို့မဟုတ် "Service unavailable"**
-- ဝန်ဆောင်မှုကို စစ်ဆေးပါ: `foundry service status`
-- လိုအပ်သည့်အခါ ပြန်စတင်ပါ: `foundry service restart`
-- `application.properties` တွင်ရှိသည့် ပေါ့နှင့် `foundry service status` အထွက်ကို ကိုက်ညီမှု စစ်ဆေးပါ
-- URL သည် `/v1` ဖြင့် ကျဆုံးရမည်: `http://localhost:5273/v1`
+## Source နှင့် ကိုးကားချက်များ
 
-**စတင်ချိန် "No model found"**
-- အက်ပလီကေးရှင်းသည် မော်ဒယ်ကို အလိုအလျောက် ရှာဖွေသည်။ မော်ဒယ်တစ်ခုခု တင်ထားနေရပါစေ။ `foundry service ps`
-- မော်ဒယ်မရှိပါက `foundry model run phi-4-mini` ကို အသုံးပြု၍ တင်ပါ
-- `application.properties` တွင် မော်ဒယ်နာမည် သတ်မှတ်ထားပါက `foundry model list` နဲ့ ကိုက်ညီမှုရှိစေပါ
-
-**"400 Bad Request" အမှားများ**
-- Base URL တွင် `/v1` ပါဝင်ခြင်းကို အတည်ပြုပါ: `http://localhost:5273/v1`
-- ကိုးကားခြင်း၌ `maxCompletionTokens()` ကို အသုံးပြုပါ (ရိုးရာ `maxTokens()` မဟုတ်ပါ)
-
-**Maven သတင်းအချက်အလက် ချွတ်ယွင်းမှု**
-- Java 21 သို့မဟုတ် အထက်ကို သေချာစွာ ထည့်သွင်းထားပါ: `java -version`
-- စင်ကြယ်ပြီး ပြန်တည်ဆောက်ပါ: `mvn clean compile`
-- အင်တာနက် ချိတ်ဆက်မှုကို စစ်ဆေးပါ
-
-**ဝန်ဆောင်မှု ဆက်သွယ်မှု ပြဿနာများ**
-- "Request to local service failed" ဆိုရင် `foundry service restart` ကို ပြေးပါ
-- တင်ထားသော မော်ဒယ်များကို ကြည့်ပါ: `foundry service ps`
-- ဝန်ဆောင်မှု လော့ဂ်များကို ကြည့်ပါ: `foundry service diag`
+- [Application.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/Application.java): တစ်ကြိမ်သာ လုပ်ဆောင်သော Spring Boot runner။
+- [FoundryLocalService.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/FoundryLocalService.java): သတ်မှတ်အမျိုးအစားပါသော ရှာဖွေမှုနှင့် local chat completion များ။
+- [FoundryLocalServiceTest.java](../../../../04-PracticalSamples/foundrylocal/src/test/java/com/example/FoundryLocalServiceTest.java): HTTP contract၊ runner နှင့် live test များ။
+- [start-foundry.mjs](../../../../04-PracticalSamples/foundrylocal/scripts/start-foundry.mjs): cache ထဲရှိ model ကို ရွေးချယ်ခြင်းနှင့် cleanup ပါဝင်သော တရားဝင် SDK REST server။
+- [install-foundry-runtime.ps1](../../../../04-PracticalSamples/foundrylocal/scripts/install-foundry-runtime.ps1): စစ်ဆေးအတည်ပြုထားသော Windows x64 native-runtime အစားထိုးနည်း။
+- [application.properties](../../../../04-PracticalSamples/foundrylocal/src/main/resources/application.properties), [pom.xml](../../../../04-PracticalSamples/foundrylocal/pom.xml), နှင့် [package.json](../../../../04-PracticalSamples/foundrylocal/package.json): configuration နှင့် dependency များ။
+- [Foundry Local REST ပေါင်းစည်းမှု](https://learn.microsoft.com/azure/foundry-local/how-to/how-to-integrate-with-inference-sdks).
+- [Foundry Local 2.0.1 release နှင့် migration မှတ်စုများ](https://github.com/microsoft/Foundry-Local/releases/tag/v2.0.1).
+- [အခန်း 04: လက်တွေ့နမူနာများ](../README.md).
 
 ---
 
 <!-- CO-OP TRANSLATOR DISCLAIMER START -->
-**အနားလွှတ်ချက်**  
-ဤစာတမ်းကို AI ဘာသာပြန်မှုဝန်ဆောင်မှုဖြစ်သော [Co-op Translator](https://github.com/Azure/co-op-translator) ဖြင့် ဘာသာပြန်ထားပါသည်။ ကျွန်ုပ်တို့သည် တိကျမှုအတွက် ကြိုးစားပါသော်လည်း အလိုအလျောက် ဘာသာပြန်မှုများတွင် အမှားများ သို့မဟုတ် အနည်းငယ် မမှန်ကန်မှုများ ပါဝင်နိုင်ကြောင်း သတိပြုပါ။ မူရင်းစာတမ်းကို သဘာဝဘာသာဖြင့်သာ အတည်ပြုနိုင်သော အရာအဖြစ် သတ်မှတ်သင့်ပါသည်။ အရေးကြီးသတင်းအချက်အလက်များအတွက် မူညီ၍ လူကြီးမင်းတို့ ဘာသာပြန်ပညာရှင်မှ ဘာသာပြန်မှုကို အသုံးပြုရန် အကြံပြုပါသည်။ ဤဘာသာပြန်မှုကို အသုံးပြုခြင်းကြောင့် ဖြစ်ပေါ်လာနိုင်သည့် နားလည်မှားခြင်းသို့မဟုတ် မှားယွင်းဖော်ပြချက်များအတွက် ကျွန်ုပ်တို့သည် တာဝန်မရှိပါ။
+**ပြောကြားချက်**
+ဤစာတမ်းကို AI ဘာသာပြန်ဝန်ဆောင်မှု [Co-op Translator](https://github.com/Azure/co-op-translator) အသုံးပြု၍ ဘာသာပြန်ထားပါသည်။ ကျွန်ုပ်တို့သည် တိကျမှန်ကန်မှုအတွက် ကြိုးပမ်းနေသော်လည်း၊ စက်ကိရိယာဘာသာပြန်ခြင်းများတွင် အမှားများ သို့မဟုတ် မှားယွင်းချက်များ ပါဝင်နိုင်ကြောင်း သတိပြုပါရန် လိုအပ်ပါသည်။ မူလစာတမ်းကို မူရင်းဘာသာဖြင့်သာ ယုံကြည်စိတ်ချရသော အချက်အလက်အဖြစ် သတ်မှတ်သင့်သည်။ အရေးကြီးသည့် သတင်းအချက်အလက်များအတွက် ပရော်ဖက်ရှင်နယ် လူသားဘာသာပြန်သူဝန်ဆောင်မှုကို အကြံပြုပါသည်။ ဤဘာသာပြန်ချက်ကို အသုံးပြုခြင်းမှ ဖြစ်ပေါ်လာသော နားလည်မှုကွာခြားမှုများ သို့မဟုတ် မမှန်ကန်သော အသုံးပြုမှုများအတွက် ကျွန်ုပ်တို့ တာဝန်မခံပါ။
 <!-- CO-OP TRANSLATOR DISCLAIMER END -->

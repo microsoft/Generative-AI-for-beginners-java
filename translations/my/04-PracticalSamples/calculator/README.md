@@ -1,41 +1,65 @@
-# စတင်လေ့လာသူများအတွက် MCP တွက်ချက်စက် ပညာပေးလမ်းညွှန်
+# စတင်လေ့လာသူများအတွက် MCP Calculator သင်ခန်းစာ
 
-## အကြောင်းအရာဇယား
+## မာတိကာ
 
-- [အလိုက်သင်ယူမည့်အချက်များ](#အလိုက်သင်ယူမည့်အချက်များ)
-- [မတိုင်မီရှိရန်လိုအပ်ချက်များ](#မတိုင်မီရှိရန်လိုအပ်ချက်များ)
-- [ပရောဂျက်ဖွဲ့စည်းမှုကိုနားလည်ခြင်း](#ပရောဂျက်-ဖွဲ့စည်းမှုကို-နားလည်ခြင်း)
-- [အဓိကအစိတ်အပိုင်းများ ရှင်းလင်းချက်](#အဓိကအစိတ်အပိုင်းများ-ရှင်းလင်းချက်)
-  - [1. မူလအက်ပလီကေးရှင်း](#1-မူလအက်ပလီကေးရှင်း)
-  - [2. တွက်ချက်စက် ဝန်ဆောင်မှု](#2-တွက်ချက်စက်-ဝန်ဆောင်မှု)
-  - [3. တိုက်ရိုက် MCP Client](#3-တိုက်ရိုက်-mcp-client)
-  - [4. AI ဖြင့်စွမ်းအားမြှင့် Client](#4-ai-ဖြင့်စွမ်းအားမြှင့်-client)
-- [နမူနာများကို လုပ်ဆောင်ခြင်း](#နမူနာများကို-လုပ်ဆောင်ခြင်း)
-- [အားလုံး ဘယ်လိုအတူတူ လုပ်ဆောင်ကြပုံ](#အားလုံး-ဘယ်လိုအတူတူ-လုပ်ဆောင်ကြပုံ)
-- [နောက်တစ်ဆင့်များ](#နောက်တစ်ဆင့်များ)
+- [သင်လေ့လာရမည့်အရာများ](#what-you-will-learn)
+- [လိုအပ်ချက်များ](#prerequisites)
+- [Dependency ဗားရှင်းများ](#dependency-versions)
+- [ပရောဂျက်ဖွဲ့စည်းပုံကို နားလည်ခြင်း](#understanding-the-project-structure)
+- [အဓိကအစိတ်အပိုင်းများကို ရှင်းလင်းချက်](#core-components-explained)
+  - [1. ပင်မအက်ပ်พลီကေးရှင်း](#1-main-application)
+  - [2. Calculator ဝန်ဆောင်မှု](#2-calculator-service)
+  - [3. တိုက်ရိုက် MCP client](#3-direct-mcp-client)
+  - [4. AI အသုံးပြုထားသော client](#4-ai-powered-client)
+- [ဥပမာများကို လုပ်ဆောင်ခြင်း](#running-the-examples)
+- [အော့ဖ်လိုင်းစမ်းသပ်မှုများ](#offline-tests)
+- [အရာအားလုံး အတူတကွ အလုပ်လုပ်ပုံ](#how-it-all-works-together)
+- [နောက်တစ်ဆင့်များ](#next-steps)
 
-## အလိုက်သင်ယူမည့်အချက်များ
+## သင်လေ့လာရမည့်အရာများ
 
-ဤသင်ခန်းစာသည် Model Context Protocol (MCP) ကို အသုံးပြုသော တွက်ချက်စက်ဝန်ဆောင်မှု တည်ဆောက်နည်းကို ရှင်းပြသည်။ သင်သိရှိမည်မှာ -
+ဤသင်ခန်းစာတွင် Model Context Protocol ကို အသုံးပြု၍ calculator ဝန်ဆောင်မှုတစ်ခု တည်ဆောက်ပုံကို ရှင်းပြထားသည် (MCP)။ သင်နားလည်ရမည့်အချက်များမှာ-
 
-- AI ကိုကိရိယာအဖြစ် အသုံးပြုနိုင်သော ဝန်ဆောင်မှုတစ်ခု တည်ဆောက်နည်း
-- MCP ဝန်ဆောင်မှုများနှင့် တိုက်ရိုက်ဆက်သွယ်မှု ဆောက်လုပ်နည်း
-- AI မော်ဒယ်များနှင့် ကိရိယာများကို မည်သို့အလိုအလျောက် ရွေးချယ်သုံးစွဲနိုင်သည်
-- တိုက်ရိုက် ပရိုတိုကောခေါ်ဆိုမှုများနှင့် AI အကူအညီဖြင့် ဆက်သွယ်ပုံများ၏ ကွာခြားချက်
+- AI က tool အဖြစ် အသုံးပြုနိုင်သည့် ဝန်ဆောင်မှုတစ်ခု ဖန်တီးနည်း
+- MCP ဝန်ဆောင်မှုများနှင့် တိုက်ရိုက်ဆက်သွယ်မှု တည်ဆောက်နည်း
+- AI မော်ဒယ်များက အသုံးပြုမည့် tool များကို အလိုအလျောက် ရွေးချယ်နိုင်ပုံ
+- တိုက်ရိုက် protocol ခေါ်ဆိုမှုများနှင့် AI အကူအညီဖြင့် အပြန်အလှန်လုပ်ဆောင်မှုများ၏ ကွာခြားချက်
 
-## မတိုင်မီရှိရန်လိုအပ်ချက်များ
+## လိုအပ်ချက်များ
 
-စတင်မလုပ်ဆောင်မီ ကောက်ချုပ်ထားရန် -
+မစတင်မီ အောက်ပါတို့ကို ပြင်ဆင်ထားပါ-
+- Java 21 သို့မဟုတ် ထို့ထက်မြင့်သောဗားရှင်းကို ထည့်သွင်းထားရန်
+- dependency စီမံခန့်ခွဲရန် Maven
+- Java နှင့် Spring Boot အခြေခံနားလည်မှု
 
-- Java 21 သို့မဟုတ် အထက်တွင် ထည့်သွင်းထားရန်
-- Maven ကို ပါဝင်မှုစီမံခန့်ခွဲမှုအတွက်
-- Azure AI Foundry မော်ဒယ်တင်သွင်းမှု (azd up ဖြင့် စတင်ပါ — [အခန်း ၂](../../02-SetupDevEnvironment/getting-started-azure-openai.md) တွင် ကြည့်ရှုနိုင်သည်)
-- [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) ကို az login ဖြင့် လက်မှတ်ထိုးထားပြီး (keyless အတည်ပြုမှု)
-- Java နှင့် Spring Boot အကြောင်းအရင်းအမြစ်အနေဖြင့် ရှင်းလင်းတတ်မှု
+AI client များအတွက်သာ Azure OpenAI deployment နှင့် အထောက်အထားအတည်ပြုပြီးသော `DefaultAzureCredential`,
+လိုအပ်သည်။ ဥပမာ၊ စက်တွင်းရှိ Azure CLI သို့ ဝင်ရောက်ထားခြင်း သို့မဟုတ် Azure ရှိ managed identity ဖြစ်သည်။ ထို identity အတွက်
+resource ပေါ်တွင် Cognitive Services OpenAI User အခန်းကဏ္ဍ လိုအပ်သည်။ ကြည့်ရန် [အခန်း 2](../../02-SetupDevEnvironment/getting-started-azure-openai.md).
+ဆာဗာ၊ တိုက်ရိုက် SDK client နှင့် အလိုအလျောက်စမ်းသပ်မှုအားလုံးအတွက် Azure အကောင့် သို့မဟုတ် မော်ဒယ်အသုံးပြုခွင့် မလိုအပ်ပါ။
 
-## ပရောဂျက် ဖွဲ့စည်းမှုကို နားလည်ခြင်း
+## Dependency ဗားရှင်းများ
 
-တွက်ချက်စက် ပရောဂျက်တွင် အရေးကြီးဖိုင်များ အများကြီး ပါဝင်သည် -
+2026-09-14 တွင် အတည်ပြုထားသော release dependency များ-
+
+| Dependency | ဗားရှင်း |
+| --- | --- |
+| Spring Boot | 4.1.1 |
+| Spring AI | 2.0.1 |
+| MCP Java SDK (Spring AI က စီမံပေးသော) | 2.0.0 |
+| LangChain4j / core | 1.20.0 |
+| LangChain4j MCP | 1.20.0-beta30 |
+| LangChain4j တရားဝင် OpenAI adapter | 1.20.0-beta30 |
+| OpenAI Java SDK | 4.63.1 |
+| Azure Identity | 1.18.6 |
+| JUnit Jupiter (Boot က စီမံပေးသော) | 6.0.3 |
+
+MCP နှင့် တရားဝင် OpenAI adapter များသည် Maven Central တွင် ထုတ်ဝေထားသော beta release များဖြစ်ပြီး snapshot များ မဟုတ်ပါ။
+၎င်းတို့၏ဗားရှင်းများသည် LangChain4j core ဗားရှင်းနှင့် ကွဲပြားသည်။ snapshot သို့မဟုတ် milestone repository များ မလိုအပ်ပါ။
+client သီးသန့် dependency များကို test scope အဖြစ် သတ်မှတ်ထားသည်၊ အကြောင်းမှာ လုပ်ဆောင်နိုင်သော ဥပမာများသည် အောက်တွင် ရှိသောကြောင့်ဖြစ်သည် `src/test/java`.
+
+## ပရောဂျက်ဖွဲ့စည်းပုံကို နားလည်ခြင်း
+
+calculator ပရောဂျက်တွင် အရေးကြီးသောဖိုင်များစွာ ပါဝင်သည်-
 
 ```
 calculator/
@@ -45,16 +69,16 @@ calculator/
 └── src/test/java/com/microsoft/mcp/sample/client/
     ├── SDKClient.java                     # Direct MCP communication
     ├── LangChain4jClient.java            # AI-powered client
-    └── Bot.java                          # Simple chat interface
+    └── Bot.java                          # Chat interface and interactive entrypoint
 ```
 
-## အဓိကအစိတ်အပိုင်းများ ရှင်းလင်းချက်
+## အဓိကအစိတ်အပိုင်းများကို ရှင်းလင်းချက်
 
-### 1. မူလအက်ပလီကေးရှင်း
+### 1. ပင်မအက်ပ်พลီကေးရှင်း
 
 **ဖိုင်:** `McpServerApplication.java`
 
-ဤသည်မှာ ကျွန်တော်တို့၏ တွက်ချက်စက် ဝန်ဆောင်မှု၏ စတင်ဝင်ရောက်ရာနေရာဖြစ်သည်။ ယင်းမှာ ပုံမှန် Spring Boot အက်ပလီကေးရှင်းတစ်ခုဖြစ်ပြီး အထူးအစိတ်အပိုင်းတစ်ခု ပါဝင်သည် -
+ဤသည်မှာ ကျွန်ုပ်တို့၏ calculator ဝန်ဆောင်မှု၏ စတင်ဝင်ပေါက်ဖြစ်သည်။ အထူးထည့်သွင်းချက်တစ်ခုပါဝင်သော ပုံမှန် Spring Boot အက်ပ်พลီကေးရှင်းဖြစ်သည်-
 
 ```java
 @SpringBootApplication
@@ -71,17 +95,16 @@ public class McpServerApplication {
 }
 ```
 
-**လုပ်ဆောင်ပုံ**
+**ဤအရာက လုပ်ဆောင်ပေးသည်:**
+- port 8080 တွင် Spring Boot web server ကို စတင်သည်
+- ဖန်တီးပေးသည် `ToolCallbackProvider` ကျွန်ုပ်တို့၏ calculator method များကို MCP tool များအဖြစ် အသုံးပြုနိုင်စေသည်
+- ဤ `@Bean` annotation သည် အခြားအစိတ်အပိုင်းများ အသုံးပြုနိုင်ရန် Spring က ၎င်းကို component အဖြစ် စီမံခန့်ခွဲစေသည်
 
-- 8080 ပို့ အပေါ် Spring Boot web server ကို စတင်
-- ကျွန်တော်တို့၏ တွက်ချက်စက် နည်းလမ်းများကို MCP ကိရိယာများအဖြစ် အသုံးပြုနိုင်ရန် ToolCallbackProvider တည်ဆောက်
-- `@Bean` ဆိုသည်မှာ Spring သည် အစိတ်အပိုင်းအဖြစ် ထိန်းချုပ်ရန် ထားရှိသည်ကို ပြောဆိုသည်
-
-### 2. တွက်ချက်စက် ဝန်ဆောင်မှု
+### 2. Calculator ဝန်ဆောင်မှု
 
 **ဖိုင်:** `CalculatorService.java`
 
-ဒီမှာ သင်္ချာဆိုင်ရာ လုပ်ဆောင်ပုံများ အားလုံး ဖြစ်ပေါ်နေပါသည်။ နည်းလမ်းတိုင်းမှာ `@Tool` ဖြင့် အမှတ်အသားပြုထားပြီး MCP မှတဆင့် ခေါ်ယူနိုင်သည်။
+သင်္ချာတွက်ချက်မှုအားလုံးကို ဤနေရာတွင် လုပ်ဆောင်သည်။ method တစ်ခုစီကို အောက်ပါအရာဖြင့် အမှတ်အသားပြုထားသည် `@Tool` MCP မှတစ်ဆင့် အသုံးပြုနိုင်စေရန်-
 
 ```java
 @Service
@@ -99,226 +122,203 @@ public class CalculatorService {
         return formatResult(a, "-", b, result);
     }
     
-    // ကိန်းဂဏန်းရေးစက်၏ လုပ်ဆောင်ချက်များ ပိုမိုများပြားသည်...
+    // More calculator operations...
     
     private String formatResult(double a, String operator, double b, double result) {
-        return String.format("%.2f %s %.2f = %.2f", a, operator, b, result);
+        return String.format(java.util.Locale.ROOT, "%.2f %s %.2f = %.2f", a, operator, b, result);
     }
 }
 ```
 
-**အဓိက ထူးခြားချက်များ**
+**အဓိကလုပ်ဆောင်ချက်များ:**
 
-1. **`@Tool` အမှတ်အသား** - MCP မှ ပြင်ပ Client များမှ ခေါ်နိုင်ကြောင်း ဖော်ပြသည်
-2. **ရှင်းလင်းသော ဖော်ပြချက်များ** - AI မော်ဒယ်များ အတွက် အသုံးပြုရန် အခါကို နားလည်စေရန် ဖော်ပြချက်များပါရှိသည်
-3. **တစ်နေရာတည်း ပြန်လည်ဖြေဆိုမှု ပုံစံ** - "5.00 + 3.00 = 8.00" ကဲ့သို့ လူသိရှင်းသော စာသားတစ်ခု ဖြင့် ပြန်တမ်း ပေးသည်
-4. **အမှားစွဲချက်များ ကိုင်တွယ်မှု** - သုညဖြင့်ပိုင်းခြားခြင်းနှင့် မကျေမှုရှိသော square root တွင် အမှား သတိပေးစာများ ပြန်လည်ပေးသည်
+1. **`@Tool` Annotation**: ဤနည်းဖြင့် ဤ method ကို ပြင်ပ client များက ခေါ်ဆိုနိုင်ကြောင်း MCP ကို အသိပေးသည်
+2. **ရှင်းလင်းသော ဖော်ပြချက်များ**: AI မော်ဒယ်များက မည်သည့်အချိန်တွင် အသုံးပြုရမည်ကို နားလည်စေရန် tool တစ်ခုစီတွင် ဖော်ပြချက်တစ်ခု ပါရှိသည်
+3. **တစ်သမတ်တည်းရှိသော ပြန်ပေးသည့်ပုံစံ**: လုပ်ဆောင်ချက်အားလုံးသည် "5.00 + 3.00 = 8.00" ကဲ့သို့ လူဖတ်ရလွယ်သော စာကြောင်းများကို ပြန်ပေးသည်
+4. **အမှားကိုင်တွယ်မှု**: သုညဖြင့်စားခြင်းနှင့် အနုတ်ကိန်း၏ နှစ်ထပ်ကိန်းရင်းကို တွက်ခြင်းတို့အတွက် အမှားစာများ ပြန်ပေးသည်
 
-**လက်ရှိ လုပ်ဆောင်မှုများ**
-- `add(a, b)` - နံပါတ်နှစ်ခုတိုးခြင်း
-- `subtract(a, b)` - ပထမနံပါတ်မှ ဒုတိယနံပါတ်ဖြုတ်ခြင်း
-- `multiply(a, b)` - နံပါတ်နှစ်ခုမြှောက်တိုးခြင်း
-- `divide(a, b)` - ပထမနံပါတ်ကို ဒုတိယနံပါတ်ဖြင့် ခွဲခြမ်းခြင်း (သုည စစ်ဆေးမှုပါ)
-- `power(base, exponent)` - အခြေသို့ အမြတ် အရာ မြှောက်ခြင်း
-- `squareRoot(number)` - စတုရန်း ရှုပ်ထွေးချက်တွက်ချက်မှု (မကျေမှု စစ်ဆေးမှုပါ)
-- `modulus(a, b)` - ခွဲခြမ်းပြီး ကျန်ကြွင်းကို ပေးခြင်း
-- `absolute(number)` - တန်ဖိုး၏ သန့်ရှင်းမှု
-- `help()` - လုပ်ဆောင်မှုပေါင်းစုံအကြောင်း ရှင်းလင်းချက် ထုတ်ပြန်ခြင်း
+**ရရှိနိုင်သော လုပ်ဆောင်ချက်များ:**
+- `add(a, b)` - ကိန်းဂဏန်းနှစ်ခုကို ပေါင်းသည်
+- `subtract(a, b)` - ပထမကိန်းမှ ဒုတိယကိန်းကို နုတ်သည်
+- `multiply(a, b)` - ကိန်းဂဏန်းနှစ်ခုကို မြှောက်သည်
+- `divide(a, b)` - ပထမကိန်းကို ဒုတိယကိန်းဖြင့် စားသည် (သုညစစ်ဆေးမှုပါဝင်သည်)
+- `power(base, exponent)` - အခြေကိန်းကို ထပ်ကိန်းတင်သည်
+- `squareRoot(number)` - နှစ်ထပ်ကိန်းရင်းကို တွက်သည် (အနုတ်ကိန်းစစ်ဆေးမှုပါဝင်သည်)
+- `modulus(a, b)` - စားခြင်း၏ အကြွင်းကို ပြန်ပေးသည်
+- `absolute(number)` - ပကတိတန်ဖိုးကို ပြန်ပေးသည်
+- `help()` - လုပ်ဆောင်ချက်အားလုံးအကြောင်း အချက်အလက်ကို ပြန်ပေးသည်
 
-### 3. တိုက်ရိုက် MCP Client
+### 3. တိုက်ရိုက် MCP client
 
-**ဖိုင်:** `SDKClient.java`
+ကြည့်ရန် [SDKClient.java](../../../../04-PracticalSamples/calculator/src/test/java/com/microsoft/mcp/sample/client/SDKClient.java).
 
-ဤ Client သည် AI မသုံးဘဲ MCP Server သို့ တိုက်ရိုက် ဆက်သွယ်ပြီး တွက်ချက်စက် လုပ်ဆောင်ချက်အတိအကျ ခေါ်ဆိုပေးသည်။
+ဤ client သည် အသုံးပြုသည် `HttpClientStreamableHttpTransport` တွင် `/mcp`၊ ချိတ်ဆက်မှုကို စတင်ဖွင့်လှစ်ပြီး၊
+ဆာဗာကို ping လုပ်ကာ tool စာရင်းစာမျက်နှာများကို ဆက်လက်ရယူသည်။ မျှော်မှန်းထားသော tool ကိုးခုလုံး
+ရှိကြောင်း စစ်ဆေးပြီး ၎င်းတို့တစ်ခုစီကို ခေါ်ဆိုသည်၊ `modulus` နှင့် `help`တို့အပါအဝင် AI မော်ဒယ်မသုံးဘဲ လုပ်ဆောင်သည်။
+
+လက်ရှိ request builder သည် အောက်ပါအတိုင်းဖြစ်သည်-
 
 ```java
-public class SDKClient {
-    
-    public static void main(String[] args) {
-        McpClientTransport transport = WebFluxSseClientTransport.builder(
-            WebClient.builder().baseUrl("http://localhost:8080")
-        ).build();
-        new SDKClient(transport).run();
-    }
-    
-    public void run() {
-        var client = McpClient.sync(this.transport).build();
-        client.initialize();
-        
-        // ရနိုင်သောကိရိယာများစာရင်းပြပါ
-        ListToolsResult toolsList = client.listTools();
-        System.out.println("Available Tools = " + toolsList);
-        
-        // သီးသန့်တွက်ချက်စက်လုပ်ဆောင်ချက်များခေါ်ဆိုပါ
-        CallToolResult resultAdd = client.callTool(
-            new CallToolRequest("add", Map.of("a", 5.0, "b", 3.0))
-        );
-        System.out.println("Add Result = " + resultAdd);
-        
-        CallToolResult resultSqrt = client.callTool(
-            new CallToolRequest("squareRoot", Map.of("number", 16.0))
-        );
-        System.out.println("Square Root Result = " + resultSqrt);
-        
-        client.closeGracefully();
-    }
-}
+var request = CallToolRequest.builder("add")
+    .arguments(Map.of("a", 5.0, "b", 3.0))
+    .build();
+var result = client.callTool(request);
 ```
 
-**လုပ်ဆောင်ချက်များ**
+protocol အမှားများဖြစ်ပါက အောင်မြင်ခဲ့သကဲ့သို့ မှားယွင်းစွာ ပြသမည့်အစား client ကို ရပ်တန့်စေသည်။ MCP client ကို
+tool ရှာဖွေမှု သို့မဟုတ် tool ခေါ်ဆိုမှု မအောင်မြင်သည့်အခါများအပါအဝင် try-with-resources ဖြင့် ပိတ်သည်။
 
-1. Builder ပုံစံဖြင့် `http://localhost:8080` တွင်ရှိသော တွက်ချက်စက် ဆာဗာနှင့် ဆက်သွယ်ခြင်း
-2. ရရှိနိုင်သည့် ကိရိယာများအားလုံးကို စာရင်းပြုစုခြင်း
-3. တိကျသည့် ပရာမီတာများဖြင့် လုပ်ဆောင်ချက်များ ခေါ်ယူခြင်း
-4. ရလဒ်များကို တိုက်ရိုက် ပုံနှိပ်ပြသခြင်း
+### 4. AI အသုံးပြုထားသော client
 
-**မှတ်ချက်** - ဤနမူနာ သည် Spring AI 1.1.0-SNAPSHOT အား အသုံးပြုထားပြီး `WebFluxSseClientTransport` အတွက် builder ပုံစံအတွက် အသစ်ထည့်သွင်းထားသည်။ ရှေးအင်္ဂါရပ်မှာ တိုက်ရိုက် constructor သုံးရပါမည်။
+ကြည့်ရန် [LangChain4jClient.java](../../../../04-PracticalSamples/calculator/src/test/java/com/microsoft/mcp/sample/client/LangChain4jClient.java)
+နှင့် [Bot.java](../../../../04-PracticalSamples/calculator/src/test/java/com/microsoft/mcp/sample/client/Bot.java).
 
-**ဘယ်အခါအသုံးပြုမလဲ** - ခန့်မှန်းချက်တိကျသော တွက်ချက်မှုကို အလိုအလျောက် မသုံးသလို ကိုယ်တိုင် အစီအစဉ်ထားခေါ်ယူချင်သောအခါ။
+`OpenAiOfficialChatModel` လက်ရှိ LangChain4j ကို အကောင်အထည်ဖော်ထားသည် `ChatModel` API။
+`StreamableHttpMcpTransport` ၎င်းကို SDK client နှင့် တူညီသော `/mcp` endpoint သို့ ချိတ်ဆက်ပေးသည်။
+`AiServices` tool များကို ရှာဖွေတွေ့ရှိပြီး tool ခေါ်ဆိုမှု/ရလဒ်များပါဝင်သော စကားဝိုင်းကို စီမံခန့်ခွဲသည်။
 
-### 4. AI ဖြင့်စွမ်းအားမြှင့် Client
-
-**ဖိုင်:** `LangChain4jClient.java`
-
-ဤ Client သည် GPT-4o-mini ဆိုသော AI မော်ဒယ်ကို အသုံးပြုပြီး ဤကိရိယာများကို အလိုအလျောက် ရွေးချယ်အသုံးပြုနိုင်သည်။
+မူလ deployment သည် **GPT-5.6 Luna**, ဖြစ်ပြီး reasoning ကို အတိအလင်း ပိတ်ထားသည်-
 
 ```java
-public class LangChain4jClient {
-    
-    public static void main(String[] args) throws Exception {
-        // AI မော်ဒယ်ကို စီမံထားခြင်း (Azure AI Foundry, Microsoft Entra ID မှ keyless authentication ဖြင့်)
-        String endpoint = System.getenv("AZURE_OPENAI_ENDPOINT");
-        String baseUrl = (endpoint.endsWith("/") ? endpoint : endpoint + "/") + "openai/v1";
-        String token = new DefaultAzureCredentialBuilder().build()
-                .getToken(new TokenRequestContext().addScopes("https://ai.azure.com/.default"))
-                .block().getToken();
-        ChatLanguageModel model = OpenAiOfficialChatModel.builder()
-                .baseUrl(baseUrl)
-                .apiKey(token)
-                .modelName("gpt-4o-mini")
-                .build();
-
-        // ကျွန်တော်တို့ရဲ့ calculator MCP ဆာဗာကို ချိတ်ဆက်မည်
-        McpTransport transport = new HttpMcpTransport.Builder()
-                .sseUrl("http://localhost:8080/sse")
-                .logRequests(true)  // AI က ဘာလုပ်နေသည်ကို ပြသသည်
-                .logResponses(true)
-                .build();
-
-        McpClient mcpClient = new DefaultMcpClient.Builder()
-                .transport(transport)
-                .build();
-
-        // AI ကို ကျွန်တော်တို့ calculator ကိရိယာများသို့ ဝင်ရောက်ခွင့်ပြုရန်
-        ToolProvider toolProvider = McpToolProvider.builder()
-                .mcpClients(List.of(mcpClient))
-                .build();
-
-        // ကျွန်တော်တို့ calculator ကို အသုံးပြုနိုင်သော AI bot တစ်ခု ဖန်တီးခြင်း
-        Bot bot = AiServices.builder(Bot.class)
-                .chatLanguageModel(model)
-                .toolProvider(toolProvider)
-                .build();
-
-        // ယခု AI ကို သဘာဝဘာသာဖြင့် တွက်ချက်စေလိုနိုင်ပြီဖြစ်သည်
-        String response = bot.chat("Calculate the sum of 24.5 and 17.3 using the calculator service");
-        System.out.println(response);
-
-        response = bot.chat("What's the square root of 144?");
-        System.out.println(response);
-    }
-}
+var parameters = OpenAiOfficialChatRequestParameters.builder()
+    .modelName("gpt-5.6-luna")
+    .reasoningEffort("none")
+    .maxCompletionTokens(1024)
+    .parallelToolCalls(false)
+    .build();
 ```
 
-**လုပ်ဆောင်ချက်များ**
+ဤမူလသတ်မှတ်ချက်များသည် tool လုပ်ဆောင်ပြီးနောက် ဆက်လက်လုပ်ဆောင်သည့် တောင်းဆိုမှုများအပါအဝင် completion အားလုံးနှင့် သက်ဆိုင်သည်။
+client သည် ပြန်လည်အသုံးပြု၍ရသော `BearerTokenCredential` ကို အသုံးပြုပြီး ၎င်းကို `DefaultAzureCredential`
+နှင့် `https://ai.azure.com/.default` ဖြင့် အတည်ပြုသည်။ API key အဖြစ် တစ်ကြိမ်သုံး token ကို ပေးပို့ခြင်း မဟုတ်ပါ။
+resource URL များနှင့် အဆုံးတွင် `/openai/v1` ပါပြီးသား URL များကို နှစ်မျိုးလုံး လက်ခံသည်။
 
-1. Keyless Authentication (Microsoft Entra ID) အသုံးပြုပြီး AI မော်ဒယ် ဆက်သွယ်မှု တည်ဆောက်ခြင်း
-2. AI ကို ကျွန်တော်တို့၏ MCP တွက်ချက်စက် ဆာဗာနှင့် ချိတ်ဆက်ခြင်း
-3. ကျွန်တော်တို့၏ ကိရိယာများအားလုံးကို AI သို့ လက်လှမ်းမီအောင် ခွင့်ပြုခြင်း
-4. "24.5 နှင့် 17.3 ကို ပေါင်းတွက်ပါ" ကဲ့သို့ သဘာဝဘာသာစကား မေးခွန်းများကို ခွင့်ပြုခြင်း
+bot သည် အကန့်အသတ်ရှိသော စကားဝိုင်းမှတ်တမ်းကို ထိန်းသိမ်းထားပြီး `Tool executed: ...` ကို အမှန်တကယ်
+MCP ရလဒ်ဖြင့် ပြသကာ tool များကို ကျော်သွားသော တုံ့ပြန်မှုဖြစ်ပါက ရပ်တန့်စေသည်။ Tool loop များကို အပြန်အလှန်ခေါ်ဆိုမှု လေးကြိမ်အထိ ကန့်သတ်ထားသည်။
+အထောက်အထားအတည်ပြုခြင်း၊ မော်ဒယ်၊ MCP နှင့် tool အမှားများကို ဆက်လက်တင်ပြပြီး မော်ဒယ်ကို အလိုအလျောက် ပြန်လည်ကြိုးစားခြင်းကို ပိတ်ထားသည်။
+MCP transport/client နှင့် တရားဝင် OpenAI client နှစ်ခုလုံးကို အောင်မြင်သည်ဖြစ်စေ မအောင်မြင်သည်ဖြစ်စေ ပိတ်သည်။
 
-**AI အလိုအလျောက် လုပ်ဆောင်ပုံ**
+## ဥပမာများကို လုပ်ဆောင်ခြင်း
 
-- သင်သည် နံပါတ်များကို ပေါင်းချင်ကြောင်း နားလည်သည်
-- `add` ကိရိယာကို ရွေးချယ်သည်
-- `add(24.5, 17.3)` ကို ခေါ်ဆိုသည်
-- ရလဒ်ကို သဘာဝ အဖြေ တစ်ခုအဖြစ် ပြန်ပေးသည်
+### အဆင့် 1: Calculator ဆာဗာကို စတင်ပါ
 
-## နမူနာများကို လုပ်ဆောင်ခြင်း
+ဆာဗာအတွက် Azure configuration မလိုအပ်ပါ။ အောက်ပါ command များကို ဤနမူနာ၏ လမ်းညွှန်ထဲမှ လုပ်ဆောင်ပါ။
+ဥပမာတွင် port **18081** ကို အသုံးပြုထားပြီး အခြားနမူနာတစ်ခုနှင့် ပဋိပက္ခမဖြစ်စေရန် ဖြစ်သည်။ မူလတန်ဖိုးမှာ 8080 အတိုင်းပင် ဖြစ်သည်။
 
-### အဆင့် ၁: တွက်ချက်စက် ဆာဗာ စတင်
-
-ပထမဦးစွာ သင့် Azure AI Foundry endpoint ကို စာရင်းသွင်းပြီး သတ်မှတ်ပါ (AI client အသုံးပြုရန်လိုအပ်သည် - keyless auth, API key မလို)
-
-**Windows:**  
-```cmd
-az login
-set AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
-```
-  
-**Linux/macOS:**  
-```bash
-az login
-export AZURE_OPENAI_ENDPOINT=https://your-resource.openai.azure.com/
-```
-  
-ဆာဗာကို စတင်ပါ -  
-```bash
+```powershell
 cd 04-PracticalSamples/calculator
-mvn clean spring-boot:run
+mvn spring-boot:run "-Dspring-boot.run.arguments=--server.port=18081"
 ```
-  
-ဆာဗာသည် `http://localhost:8080` ပေါ်တွင် စတင်ပါလိမ့်မည်။ အောက်ပါအတိုင်း တွေ့မြင်ရမည် -  
-```
-Started McpServerApplication in X.XXX seconds
-```
-  
-### အဆင့် ၂: တိုက်ရိုက် Client ဖြင့် စမ်းသပ်ခြင်း
 
-Server စက်ကို ဖွင့်ထားသော terminal အသစ်တွင် တိုက်ရိုက် MCP client ကို လည်ပတ်ပါ -  
-```bash
+MCP endpoint သည် `http://localhost:18081/mcp`ဖြစ်သည်။ Health နှင့် ရှာဖွေတွေ့ရှိမှုဆိုင်ရာ အချက်အလက်များကို
+`http://localhost:18081/health` နှင့် `http://localhost:18081/info`.
+တို့တွင် ရှိသည်။ Streamable HTTP သည် ယခင် SSE သီးသန့် transport ကို အစားထိုးသည်။ `/sse` နှင့် `/v1/tools` တို့သည် endpoint များ မဟုတ်ပါ။
+
+### အဆင့် 2: တိုက်ရိုက် client ဖြင့် စမ်းသပ်ပါ
+
+အခြား PowerShell terminal တစ်ခုတွင်-
+
+```powershell
 cd 04-PracticalSamples/calculator
-mvn test-compile exec:java -Dexec.mainClass="com.microsoft.mcp.sample.client.SDKClient" -Dexec.classpathScope=test
+$env:MCP_SERVER_URL = "http://localhost:18081"
+mvn test-compile exec:java "-Dexec.mainClass=com.microsoft.mcp.sample.client.SDKClient" "-Dexec.classpathScope=test"
 ```
-  
-ထွက်ရှိမည့် အချက်အလက် -  
-```
-Available Tools = [add, subtract, multiply, divide, power, squareRoot, modulus, absolute, help]
-Add Result = 5.00 + 3.00 = 8.00
-Square Root Result = √16.00 = 4.00
-```
-  
-### အဆင့် ၃: AI Client ဖြင့် စမ်းသပ်ခြင်း
 
-```bash
-mvn test-compile exec:java -Dexec.mainClass="com.microsoft.mcp.sample.client.LangChain4jClient" -Dexec.classpathScope=test
+ထည့်သွင်းစရာ မလိုပါ။ tool ကိုးခုလုံးကို စမ်းသပ်မည်ဖြစ်သည်။ မျှော်မှန်းထားသော သင်္ချာရလဒ်များမှာ
+8, 6, 42, 5, 256, 4, 2 နှင့် 5.5 ဖြစ်ပြီး ၎င်းနောက်တွင် အကူအညီစာသားကို ပြသမည်။
+
+### အဆင့် 3: AI client ဖြင့် စမ်းသပ်ပါ
+
+လိုအပ်ချက်များတွင် ဖော်ပြထားသည့်အတိုင်း အထောက်အထားအတည်ပြုပြီးနောက် တူညီသော terminal တွင် AI client ကို စီစဉ်သတ်မှတ်ပါ-
+
+```powershell
+$env:AZURE_OPENAI_ENDPOINT = "https://your-resource.openai.azure.com/"
+$env:AZURE_OPENAI_DEPLOYMENT = "gpt-5.6-luna"
+mvn test-compile exec:java "-Dexec.mainClass=com.microsoft.mcp.sample.client.LangChain4jClient" "-Dexec.classpathScope=test" "-Dexec.args=--prompt 'Calculate the sum of 24.5 and 17.3 using the calculator service'"
 ```
-  
-AI ကိရိယာများကို အလိုအလျောက် အသုံးပြုနေသည်ကို တွေ့မြင်ရမည် -  
+
+မျှော်မှန်းရမည့်အရာမှာ `Tool executed: add` စာကြောင်းတစ်ကြောင်းဖြစ်ပြီး ၎င်းနောက်တွင် `41.80`နှင့် မော်ဒယ်၏အဖြေ ပါဝင်မည်။
+တစ်ကြိမ် prompt မုဒ်သည် ထည့်သွင်းမှုကို စောင့်မနေဘဲ ထွက်သည်။ မူလ prompt လေးခုပါ demo ကို လုပ်ဆောင်ရန်-
+
+```powershell
+mvn test-compile exec:java "-Dexec.mainClass=com.microsoft.mcp.sample.client.LangChain4jClient" "-Dexec.classpathScope=test" "-Dexec.args=--demo"
 ```
-The sum of 24.5 and 17.3 is 41.8.
-The square root of 144 is 12.
+
+demo သည် `add`, `squareRoot`, `help`ကို ခေါ်ဆိုပြီး ထို့နောက် ဆက်စပ်ထားသော `power` ထို့နောက် `divide` လုပ်ဆောင်ချက်ကို ခေါ်ဆိုသည်။
+မျှော်မှန်းထားသော ကိန်းဂဏန်းအဖြေများမှာ 41.8, 12 နှင့် 64 ဖြစ်သည်။ အကြောင်းပြချက်များ မထည့်ဘဲ လုပ်ဆောင်ပါကလည်း ဤ demo ကို လုပ်ဆောင်မည်။
+
+### အဆင့် 4: အပြန်အလှန်အသုံးပြုနိုင်သော Bot ကို လုပ်ဆောင်ပါ
+
+```powershell
+mvn test-compile exec:java "-Dexec.mainClass=com.microsoft.mcp.sample.client.Bot" "-Dexec.classpathScope=test"
 ```
-  
-### အဆင့် ၄: MCP ဆာဗာ ပိတ်သိမ်းခြင်း
 
-စမ်းသပ်မှု ပြီးဆုံးလျှင် AI client ကို terminal တွင် `Ctrl+C` နှိပ်၍ ရပ်နားနိုင်သည်။ MCP ဆာဗာသိုလည်း သင် ပိတ်ရန် မတိုင်မီ ဆက်လက်အလုပ်လုပ်နေပါလိမ့်မည်။ ဆာဗာကို ရပ်တန့်ရန် သော့ `Ctrl+C` ကို ဆာဗာ ရပ်နေသော terminal တွင် နှိပ်ပါ။
+ထည့်ပါ `Multiply 6 by 7 using the calculator service`၊ ထို့နောက် `exit` သို့မဟုတ် `quit`.
+အမှန်တကယ် `multiply` ရလဒ်ဖြစ်သည့် 42 ကို မျှော်လင့်ပါ။ ဗလာစာကြောင်းများကို လျစ်လျူရှုမည်ဖြစ်ပြီး EOF ဖြစ်ပါကလည်း စက်ဝိုင်းအဆုံးသတ်မည်။
+ဤ entrypoint ကို အပြန်အလှန်လုပ်ဆောင်မှုမပါဘဲ အမြန်စမ်းသပ်ရန်-
 
-## အားလုံး ဘယ်လိုအတူတူ လုပ်ဆောင်ကြပုံ
+```powershell
+mvn test-compile exec:java "-Dexec.mainClass=com.microsoft.mcp.sample.client.Bot" "-Dexec.classpathScope=test" "-Dexec.args=--prompt 'Multiply 6 by 7 using the calculator service'"
+```
 
-AI ကို "5 + 3 ဆိုတာ ဘာလဲ?" ဟုပေးမေးသောအခါ ပြည့်စုံသောလည်ပတ်ပုံ -
+AI entrypoint နှစ်ခုစလုံးသည် `--prompt "question"`, `--demo`နှင့် `--interactive`.
+တို့ကို လက်ခံသည်။ မမှန်ကန်သော ရွေးချယ်စရာများရှိပါက ချိတ်ဆက်မှုမဖွင့်မီ အမှားပြမည်။ Maven ၏ argument တစ်ခုစီကို `-D...` PowerShell အတွက် quotation marks အပြည့်ဖြင့် ထည့်ပါ
+။ Bash တွင် `export NAME=value` အစား အသုံးပြုပါ `$env:NAME = "value"`.
 
-1. **သင်** သဘာဝဘာသာစကားဖြင့် AI ကို မေးမြန်းသည်
-2. **AI** သင့်မေးခွန်းကို ခွဲခြားလိုက်ပြီး ပေါင်းအစီအစဉ်ကို သဘောပေါက်သည်
-3. **AI** MCP ဆာဗာတွင် `add(5.0, 3.0)` ကို ခေါ်ဆိုသည်
-4. **တွက်ချက်စက် ဝန်ဆောင်မှု** သည် `5.0 + 3.0 = 8.0` ကို တည်ဆောက်သည်
-5. **တွက်ချက်စက် ဝန်ဆောင်မှု** သည် `"5.00 + 3.00 = 8.00"` အတိုင်း ပြန်လည်ပေးပို့သည်
-6. **AI** ရလဒ်ကို လက်ခံပြီး သဘာဝတုန့်ပြန်မှု ဖော်ဆောင်သည်
-7. **သင်** "5 နှင့် 3 ၏ တွက်ချက်သည် 8 ဖြစ်သည်" ဆိုပြီး ရရှိသည်
+**Quota ကန့်သတ်ချက်:** AI နမူနာများကို တစ်ခုစီ အစဉ်လိုက် လုပ်ဆောင်ပါ။ ပုံမှန် prompt တစ်ခုအတွက် မော်ဒယ်တောင်းဆိုမှု နှစ်ကြိမ် လိုအပ်တတ်သည်။
+demo အပြည့်အစုံအတွက် ပုံမှန်အားဖြင့် tool ရလဒ်နောက်ဆက်တွဲများအပါအဝင် ကိုးကြိမ် လိုအပ်သည်။ တစ်မိနစ်လျှင် တောင်းဆိုမှု 10 ကြိမ် ကန့်သတ်ထားသော
+deployment ကို မျှဝေသုံးစွဲပါက နောက်တစ်ကြိမ် AI ကို မလုပ်ဆောင်မီ quota သတ်မှတ်ချိန်ကာလ ပြန်လည်စတင်သည်အထိ စောင့်ပါ။ 429 အမှားဖြစ်ပါက
+အလိုအလျောက် ပြန်လည်ကြိုးစားခြင်းမရှိဘဲ အမှားကို ထင်ရှားစွာ ပြသမည်။ ဝန်ဆောင်မှု၏ retry-after လမ်းညွှန်ချက်ကို လိုက်နာပါ။ အမှန်တကယ်တောင်းဆိုမှုအရေအတွက်သည် မော်ဒယ်ပေါ် မူတည်သည်။
+အော့ဖ်လိုင်းစမ်းသပ်မှုများသည် quota မသုံးစွဲသကဲ့သို့ Luna ကို တိုက်ရိုက်အသုံးပြုနိုင်ခြင်း သို့မဟုတ် အဖြေ၏အရည်အသွေးကိုလည်း အတည်မပြုပါ။
+
+### Configuration နှင့် ပိတ်သိမ်းခြင်း
+
+| ဆက်တင် | မူလ / အပြုအမူ |
+| --- | --- |
+| `MCP_SERVER_URL` | `http://localhost:8080`; base URL ဖြစ်ပြီး `/mcp` |
+| `-Dmcp.server.url=...` | client အားလုံးအတွက် အစားထိုးသတ်မှတ်နိုင်သည် `MCP_SERVER_URL` အားလုံးအတွက် |
+| `AZURE_OPENAI_ENDPOINT` | AI client များအတွက်သာ လိုအပ်သည်။ resource URL သို့မဟုတ် `/openai/v1` URL |
+| `AZURE_OPENAI_DEPLOYMENT` | `gpt-5.6-luna`; Azure deployment အမည် |
+| `AZURE_OPENAI_MAX_COMPLETION_TOKENS` | `1024`; အပေါင်းကိန်းပြည့် |
+| Reasoning အားထုတ်မှု | အမြဲတမ်း `none`tool loop နောက်ဆက်တွဲများအပါအဝင် |
+
+အစားထိုးသတ်မှတ်ထားသော deployment သည် `reasoning_effort=none` နှင့် `max_completion_tokens`.
+client များသည် `.env` ဖိုင်ကို အလိုအလျောက် ဖတ်မည်မဟုတ်ပါ။ စမ်းသပ်ပြီးနောက် ဆာဗာကို `Ctrl+C` ဖြင့် ရပ်ပါ။
+client များသည် `System.exit` သို့မဟုတ် ပိတ်သိမ်းမည့်အချိန် စောင့်ဆိုင်းခြင်းမရှိဘဲ ပုံမှန်ပြန်ထွက်သည်။
+
+## အော့ဖ်လိုင်းစမ်းသပ်မှုများ
+
+```powershell
+mvn -B -ntp clean verify
+```
+
+Azure နှင့်ပတ်သက်၍ စမ်းသပ်မှုအားလုံးကို အော့ဖ်လိုင်းတွင် လုပ်ဆောင်သည်။ protocol suite သည် Spring ဆာဗာနှင့်
+OpenAI နှင့် ကိုက်ညီသော stub တစ်ခုကို ကျပန်း loopback port များတွင် စတင်ကာ ပြီးလျှင် ပိတ်သည်။ Maven သည် dependency များကို
+ဒေါင်းလုဒ်လုပ်ရန် လိုအပ်နိုင်သေးသည်။ အထောက်အထားများ၊ တိုက်ရိုက် deployment သို့မဟုတ် ကြိုတင်ရှိပြီးသား MCP ဆာဗာကို မသုံးပါ။
+
+- Calculator unit test များတွင် သင်္ချာလုပ်ဆောင်ချက်အားလုံး၊ ဒဿမရလဒ်များ၊ အကူအညီနှင့် domain အမှားများကို စစ်ဆေးသည်။
+- MCP test များတွင် စတင်ချိတ်ဆက်ခြင်း၊ ရှာဖွေတွေ့ရှိခြင်း၊ tool ကိုးခုလုံးကို ခေါ်ဆိုခြင်း၊ tool အမှားများနှင့် health/အချက်အလက်များကို စစ်ဆေးသည်။
+- AI protocol test များသည် demo အပြည့်အစုံနှင့် အပြန်အလှန်အသုံးပြုသော Bot ကို တကယ့် calculator နှင့် တွဲဖက်လုပ်ဆောင်ပြီး
+  tool ရလဒ်များကို နောက်တစ်ကြိမ် completion သို့ ပေးပို့ကြောင်း အတည်ပြုကာ HTTP body တစ်ခုစီတွင် Luna၊
+  `reasoning_effort: "none"`နှင့် `max_completion_tokens` တို့ ပါဝင်ပြီး ယခင်အသုံးပြုခဲ့သော `max_tokens`.
+- Configuration/input စမ်းသပ်မှုများတွင် deployment နှင့် endpoint အစားထိုးသတ်မှတ်မှုများ၊ ဗလာစာကြောင်းများ၊ EOF၊ ထွက်ရန်/quit၊
+  တစ်ကြိမ် prompt မုဒ်၊ မမှန်ကန်သော ရွေးချယ်စရာများနှင့် အမှားဆက်လက်တင်ပြမှုတို့ကို စစ်ဆေးသည်။ Quota စမ်းသပ်မှုများက 429 အမှားကို ပြန်လည်မကြိုးစားကြောင်း သက်သေပြသည်။
+
+## အရာအားလုံး အတူတကွ အလုပ်လုပ်ပုံ
+
+AI ကို "5 + 3 က ဘယ်လောက်လဲ။" ဟု မေးသောအခါ လုပ်ဆောင်ပုံအပြည့်အစုံမှာ အောက်ပါအတိုင်းဖြစ်သည်-
+
+1. **သင်** AI ကို သဘာဝဘာသာစကားဖြင့် မေးသည်
+2. **AI** က သင့်တောင်းဆိုမှုကို ခွဲခြမ်းစိတ်ဖြာပြီး ပေါင်းခြင်းလိုချင်ကြောင်း သိရှိသည်
+3. **AI** က MCP ဆာဗာကို ခေါ်ဆိုသည်- `add(5.0, 3.0)`
+4. **Calculator ဝန်ဆောင်မှု** က တွက်ချက်သည်- `5.0 + 3.0 = 8.0`
+5. **Calculator ဝန်ဆောင်မှု** က ပြန်ပေးသည်- `"5.00 + 3.00 = 8.00"`
+6. **AI** က ရလဒ်ကို လက်ခံပြီး သဘာဝကျသော အဖြေအဖြစ် ပြင်ဆင်သည်
+7. **သင်** ရရှိမည့်အဖြေမှာ- "5 နှင့် 3 ပေါင်းလဒ်သည် 8 ဖြစ်သည်"
 
 ## နောက်တစ်ဆင့်များ
 
-နမူနာများပိုမိုကြည့်ရန် [အခန်း 04: လက်တွေ့နမူနာများ](../README.md) ကိုကြည့်ပါ။
+နမူနာများ ထပ်မံကြည့်ရှုရန် [အခန်း 04: လက်တွေ့နမူနာများ](../README.md)
 
 ---
 
