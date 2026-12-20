@@ -1,354 +1,230 @@
-# Foundry Local Spring Boot Tutorial
+# برنامج Foundry Local التعليمي لـ Spring Boot
 
-## Table of Contents
+شغّل نموذجًا لغويًا صغيرًا على جهازك واستدعِ نقطة نهاية
+REST متوافقة مع OpenAI من تطبيق Java لوحدة التحكم. لا يُستخدم أي نشر على Azure أو تسجيل دخول إلى Azure أو
+مفتاح API سحابي أو استدلال سحابي. **يتوفر GPT-5.6 Luna على Azure فقط؛ لا
+تضبطه كنموذج لـ Foundry Local.**
 
-- [المتطلبات المسبقة](#المتطلبات-المسبقة)
-- [نظرة عامة على المشروع](#نظرة-عامة-على-المشروع)
-- [فهم الكود](#فهم-الكود)
-  - [1. تكوين التطبيق (application.properties)](#1-تكوين-التطبيق-applicationproperties)
-  - [2. الفصل الرئيسي للتطبيق (Application.java)](#2-الفصل-الرئيسي-للتطبيق-applicationjava)
-  - [3. طبقة خدمة الذكاء الاصطناعي (FoundryLocalService.java)](#3-طبقة-خدمة-الذكاء-الاصطناعي-foundrylocalservicejava)
-  - [4. اعتماديات المشروع (pom.xml)](#4-اعتماديات-المشروع-pomxml)
-- [كيف يعمل كل هذا معًا](#كيف-يعمل-كل-هذا-معًا)
-- [إعداد Foundry Local](#إعداد-foundry-local)
-- [تشغيل التطبيق](#تشغيل-التطبيق)
-- [الناتج المتوقع](#الناتج-المتوقع)
-- [الخطوات التالية](#الخطوات-التالية)
-- [استكشاف الأخطاء وإصلاحها](#استكشاف-الأخطاء-وإصلاحها)
+## الإصدارات والمتطلبات الأساسية
 
+| المكوّن | الإصدار |
+| --- | --- |
+| Java | 21 أو أحدث |
+| Maven | 3.6.3 أو أحدث |
+| Spring Boot | 4.1.1 |
+| OpenAI Java SDK | 4.63.1 |
+| Foundry Local SDK (خادم REST محلي) | 2.0.1 |
+| Node.js (خادم REST محلي) | 20 أو أحدث |
+| واجهة سطر أوامر Foundry Local (إصدار منفصل اختياري) | معاينة 0.10.3 |
 
-## المتطلبات المسبقة
+يتولى Spring Boot إدارة إصدارات Spring Framework وJackson وJUnit وإضافات Maven.
+يستخدم هذا المثال OpenAI Java SDK مباشرةً، وليس Spring AI. وقد أُزيلت
+خاصية الإصدار المرحلي ومستودع Spring AI القديمان غير المستخدمين.
 
-قبل بدء هذا الدرس، تأكد من أنك تمتلك:
+النموذج المبدئي الموصى به هو **Qwen 2.5 0.5B**, إصدار وحدة المعالجة المركزية
+`qwen2.5-0.5b-instruct-generic-cpu:4` (حوالي 822 MB في الكتالوج).
+لا يتطلب ذلك موفّرات تنفيذ GPU. ويمكن اختيار نماذج صغيرة أخرى مدعومة ومخزّنة مؤقتًا
+صراحةً. يتطلب تثبيت النموذج وبيئة التشغيل اتصالًا بالشبكة؛
+أما المطالبات والاستدلال فيبقيان محليين. قد يستمر Foundry Local في إصدار
+الحد الأدنى من تشخيصات بيئة التشغيل حتى عند تعطيل القياس عن بُعد غير الضروري.
 
-- **Java 21 أو أعلى** مثبتة على نظامك
-- **Maven 3.6+** لبناء المشروع
-- **Foundry Local** مثبتة وتعمل
+نفّذ الأوامر التالية من مجلد هذا المثال.
 
-### **تثبيت Foundry Local:**
+## إنشاء Java واختبارها
 
-> **ملاحظة:** CLI الخاص بـ Foundry Local متوفر فقط على **ويندوز** و **macOS**. يتم دعم Linux عبر [Foundry Local SDKs](https://github.com/microsoft/Foundry-Local) (بايثون، جافا سكريبت، C#، روست).
-
-```bash
-# ويندوز
-winget install Microsoft.FoundryLocal
-
-# ماك أو إس
-brew tap microsoft/foundrylocal
-brew install foundrylocal
+```powershell
+mvn clean verify
 ```
 
-تحقق من التثبيت:
-```bash
+تبدأ اختبارات عقد HTTP خادمًا مؤقتًا على واجهة الاسترجاع المحلية، وتختبر OpenAI
+Java SDK الفعلي. وهي تغطي تسلسل الطلبات، واكتشاف النماذج، والاختيار الصريح للنموذج،
+وقوائم النماذج الملتبسة أو غير السليمة، وأخطاء HTTP، والاستجابات الفارغة،
+وعناوين URL المحلية فقط، وتمرير إخفاقات سطر الأوامر. لا تحتاج إلى نموذج أو
+إلى اتصال بالشبكة يتجاوز تثبيت تبعيات Maven. الاختبار المباشر اختياري.
+
+## بدء تشغيل النموذج المحلي
+
+### موصى به: خادم SDK بإصدار محدد
+
+لا توجد SDK أصلية لـ Foundry Local بلغة Java. تستضيف أداة المساعدة الصغيرة المكتوبة بـ Node.js
+خادم REST الخاص بالـ SDK الرسمية؛ أما التطبيق وطلب المحادثة فيبقيان بلغة Java.
+
+ثبّت تبعيات بيئة التشغيل ذات الإصدارات المحددة:
+
+```powershell
+npm ci
+```
+
+إذا تعذّر على Windows x64 الوصول إلى NuGet أثناء تثبيت SDK الأصلي، فاستخدم البديل المرفق.
+ينزّل هذا البديل أرشيف بيئة التشغيل الرسمية المطابق من GitHub، ويتحقق من
+ملخص SHA-256 للإصدار، ويضع ملفات DLL بجانب الإضافة الأصلية. ولا
+يعطّل التحقق من TLS، أو يتطلب صلاحيات إدارية، أو يعدّل مصدر SDK.
+
+```powershell
+npm ci --ignore-scripts
+pwsh -File ./scripts/install-foundry-runtime.ps1
+```
+
+اعرض النماذج المخزّنة مؤقتًا على هذا الجهاز:
+
+```powershell
+npm run start:foundry -- --list
+```
+
+في التشغيل الأول، اسمح صراحةً بتنزيل نموذج وحدة المعالجة المركزية الصغير:
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --download --port 5273
+```
+
+في عمليات التشغيل اللاحقة، احذف `--download` لإلزام الاستخدام بنموذج مخزّن مؤقتًا:
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --port 5273
+```
+
+تفضّل أداة المساعدة نموذجًا مخزّنًا مؤقتًا مطابقًا، وتقبل اسمًا بديلًا أو معرّف متغير دقيقًا،
+وترفض النموذج غير المتوفر ما لم يتم توفير `--download` ذلك. ولا تسجّل سوى موفّر التنفيذ الخاص بالنموذج المحدد عند الحاجة إليه.
+قد تظل متغيرات GPU المخزّنة مؤقتًا بحاجة إلى حزم موفّرات تنفيذ وبرامج تشغيل
+متوافقة.
+
+إذا كان المنفذ 5273 مشغولًا، فمرّر `--port 0` لمنفذ متاح. تطبع أداة المساعدة
+`FOUNDRY_LOCAL_BASE_URL`، و `FOUNDRY_LOCAL_MODEL` المعرّف الدقيق، ومعرّف العملية عند الاستعداد.
+استخدم نقطة النهاية المطبوعة في Java. اترك هذه الوحدة الطرفية مفتوحة أثناء تشغيل Java؛
+**Ctrl+C** يوقف خادم REST ويحرر النموذج.
+
+ذاكرة التخزين المؤقت الافتراضية هي `~/.foundry/cache/models`. اضبط `FOUNDRY_LOCAL_CACHE_DIR` لذاكرة تخزين مؤقت أخرى موجودة. تُكتب السجلات وحالة أداة المساعدة ضمن
+مجلد هذا المثال. أوقف أداة المساعدة قبل تشغيل
+`target/foundry-local` ؛ أوقف أداة المساعدة قبل تشغيل `mvn clean`.
+
+### اختياري: واجهة سطر أوامر Foundry Local
+
+للواجهة وSDK إصدارات مستقلة: الواجهة **0.10.3** تضمّن SDK بالإصدار **1.2.4**;
+أما أداة المساعدة أعلاه فتستخدم SDK بالإصدار **2.0.1**. ولا يؤدي تثبيت أحدث واجهة إلى تثبيت أحدث SDK للغة. راجع
+أحدث ملاحظات [إصدار الواجهة](https://github.com/microsoft/Foundry-Local/releases/tag/cli-preview-0.10.3).
+
+في Windows، استخدم أمر التثبيت لكل مستخدم إذا لم تكن الواجهة موجودة:
+
+```powershell
+winget install --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+```
+
+أو قم بترقية تثبيت موجود:
+
+```powershell
+winget upgrade --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
 foundry --version
 ```
 
-## نظرة عامة على المشروع
+تستبدل الواجهة 0.10.x الأوامر القديمة `foundry service` بأوامر `foundry server`:
 
-يتكون هذا المشروع من أربعة مكونات رئيسية:
-
-1. **Application.java** - نقطة الدخول الرئيسية لتطبيق Spring Boot
-2. **FoundryLocalService.java** - طبقة الخدمة التي تتعامل مع التواصل مع الذكاء الاصطناعي
-3. **application.properties** - تكوين اتصال Foundry Local
-4. **pom.xml** - اعتماديات Maven وتكوين المشروع
-
-## فهم الكود
-
-### 1. تكوين التطبيق (application.properties)
-
-**ملف:** `src/main/resources/application.properties`
-
-```properties
-foundry.local.base-url=http://localhost:5273/v1
-# foundry.local.model is auto-detected from Foundry Local. Set it here to override:
-# foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
+```powershell
+foundry server start --port 5273
+foundry cache list
+foundry model load qwen2.5-0.5b-instruct-generic-cpu:4
+foundry server status --output json
 ```
 
-**ما يفعله هذا:**
-- **base-url**: يحدد مكان تشغيل Foundry Local، بما في ذلك مسار `/v1` للتوافق مع OpenAI API. المنفذ الافتراضي هو `5273`. إذا كان المنفذ مختلفًا، تحقق منه باستخدام `foundry service status`.
-- **model** (اختياري): يحدد اسم نموذج الذكاء الاصطناعي المستخدم لتوليد النص. **بشكل افتراضي، يقوم التطبيق بالكشف التلقائي عن النموذج** بسؤال نقطة النهاية `/v1/models` في Foundry Local عند بدء التشغيل، لذا لا تحتاج لضبطه. يمكنك تعيينه صراحة لتجاوز الكشف التلقائي إذا لزم الأمر.
+`model load` تتطلب نموذجًا تم تنزيله مسبقًا. تحقّق من `foundry model --help` أوامر
+التنزيل. استخدم نقطة النهاية الفعلية الظاهرة في مخرجات الحالة؛ وإلا فستستخدم الواجهة
+منفذًا مخصصًا تلقائيًا. لا تشغّل الواجهة وأداة المساعدة لـ SDK
+على المنفذ نفسه. عند الانتهاء:
 
-**المفهوم الأساسي:** يقوم Spring Boot بتحميل هذه الخصائص تلقائيًا ويجعلها متاحة لتطبيقك باستخدام التعليمة `@Value`.
-
-### 2. الفصل الرئيسي للتطبيق (Application.java)
-
-**ملف:** `src/main/java/com/example/Application.java`
-
-```java
-@SpringBootApplication
-public class Application {
-    public static void main(String[] args) {
-        SpringApplication app = new SpringApplication(Application.class);
-        app.setWebApplicationType(WebApplicationType.NONE);  // لا حاجة لخادم ويب
-        app.run(args);
-    }
+```powershell
+foundry server stop
 ```
 
-**ما يفعله هذا:**
-- `@SpringBootApplication` يفعّل التكوين التلقائي لـ Spring Boot
-- `WebApplicationType.NONE` يخبر Spring أن هذا تطبيق سطر أوامر وليس خادم ويب
-- تبدأ الطريقة الرئيسية تطبيق Spring
+## تشغيل تطبيق Java
 
-**قيد التشغيل التجريبي:**
-```java
-@Bean
-public CommandLineRunner foundryLocalRunner(FoundryLocalService foundryLocalService) {
-    return args -> {
-        System.out.println("=== Foundry Local Demo ===");
-        System.out.println("Calling Foundry Local service...");
-        
-        String testMessage = "Hello! Can you tell me what you are and what model you're running?";
-        System.out.println("Sending message: " + testMessage);
-        
-        String response = foundryLocalService.chat(testMessage);
-        System.out.println("Response from Foundry Local:");
-        System.out.println(response);
-        System.out.println("=========================");
-    };
-}
-```
+في وحدة طرفية ثانية، عيّن نقطة النهاية ومعرّف النموذج الدقيق اللذين طبعهما الخادم:
 
-**ما يفعله هذا:**
-- `@Bean` ينشئ مكونًا تديره Spring
-- `CommandLineRunner` يشغل الكود بعد بدء تشغيل Spring Boot
-- يتم حقن `foundryLocalService` تلقائيًا بواسطة Spring (حقن التبعية)
-- يرسل رسالة اختبار إلى الذكاء الاصطناعي ويعرض الاستجابة
-
-### 3. طبقة خدمة الذكاء الاصطناعي (FoundryLocalService.java)
-
-**ملف:** `src/main/java/com/example/FoundryLocalService.java`
-
-#### حقن التكوين:
-```java
-@Service
-public class FoundryLocalService {
-    
-    @Value("${foundry.local.base-url:http://localhost:5273/v1}")
-    private String baseUrl;
-    
-    @Value("${foundry.local.model:}")
-    private String model;    // تم الكشف تلقائيًا إذا كان فارغًا
-```
-
-**ما يفعله هذا:**
-- `@Service` يخبر Spring أن هذه الفئة تقدم منطق الأعمال
-- `@Value` يحقن قيم التكوين من application.properties
-- النموذج افتراضيًا فارغ، مما يحفز **الكشف التلقائي** من Foundry Local عند بدء التشغيل. هذا يعني أن التطبيق يعمل مع أي نموذج محمّل في Foundry Local بدون تكوين يدوي.
-
-#### تهيئة العميل:
-```java
-@PostConstruct
-public void init() {
-    // الكشف التلقائي عن النموذج من Foundry Local إذا لم يتم تكوينه صراحةً
-    if (model == null || model.isBlank()) {
-        model = detectModel();
-    }
-
-    this.openAIClient = OpenAIOkHttpClient.builder()
-            .baseUrl(baseUrl)                // عنوان URL الأساسي يتضمن بالفعل /v1 من التكوين
-            .apiKey("not-needed")            // الخادم المحلي لا يحتاج إلى مفتاح API حقيقي
-            .build();
-}
-```
-
-**ما يفعله هذا:**
-- `@PostConstruct` يشغّل هذه الطريقة بعد إنشاء الخدمة بواسطة Spring
-- إذا لم يتم تكوين نموذج، فسوف يسأل نقطة نهاية `/v1/models` في Foundry Local ويختار أول نموذج محمّل
-- ينشئ عميل OpenAI يشير إلى مثيل Foundry Local المحلي الخاص بك
-- عنوان URL الأساسي من `application.properties` يتضمن بالفعل `/v1` لتوافق OpenAI API
-- مفتاح API مضبوط على "not-needed" لأن التطوير المحلي لا يتطلب مصادقة
-
-#### طريقة الدردشة:
-```java
-public String chat(String message) {
-    try {
-        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
-                .model(model)                    // أي نموذج ذكاء صناعي يجب استخدامه
-                .addUserMessage(message)         // سؤالك/الإيعاز الخاص بك
-                .maxCompletionTokens(150)        // حد طول الرد
-                .temperature(0.7)                // التحكم في الإبداع (٠.٠-١.٠)
-                .build();
-        
-        ChatCompletion chatCompletion = openAIClient.chat().completions().create(params);
-        
-        // استخراج رد الذكاء الصناعي من نتيجة واجهة برمجة التطبيقات
-        if (chatCompletion.choices() != null && !chatCompletion.choices().isEmpty()) {
-            return chatCompletion.choices().get(0).message().content().orElse("No response found");
-        }
-        
-        return "No response content found";
-    } catch (Exception e) {
-        throw new RuntimeException("Error calling chat completion: " + e.getMessage(), e);
-    }
-}
-```
-
-**ما يفعله هذا:**
-- **ChatCompletionCreateParams**: يقوم بتكوين طلب الذكاء الاصطناعي
-  - `model`: يحدد نموذج الذكاء الاصطناعي المستخدم (يجب أن يطابق المعرف الدقيق من `foundry model list`)
-  - `addUserMessage`: يضيف رسالتك إلى المحادثة
-  - `maxCompletionTokens`: يحدد الحد الأقصى لطول الاستجابة (يوفر الموارد)
-  - `temperature`: يتحكم في العشوائية (0.0 = حتمي، 1.0 = إبداعي)
-- **نداء API**: يرسل الطلب إلى Foundry Local
-- **معالجة الاستجابة**: يستخرج نص الاستجابة من الذكاء الاصطناعي بأمان
-- **معالجة الأخطاء**: يغلف الاستثناءات برسائل خطأ مفيدة
-
-### 4. اعتماديات المشروع (pom.xml)
-
-**الاعتماديات الرئيسية:**
-
-```xml
-<!-- Spring Boot - Application framework -->
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter</artifactId>
-    <version>${spring-boot.version}</version>
-</dependency>
-
-<!-- OpenAI Java SDK - For AI API calls -->
-<dependency>
-    <groupId>com.openai</groupId>
-    <artifactId>openai-java</artifactId>
-    <version>2.12.0</version>
-</dependency>
-
-<!-- Jackson - JSON processing -->
-<dependency>
-    <groupId>com.fasterxml.jackson.core</groupId>
-    <artifactId>jackson-databind</artifactId>
-    <version>2.17.0</version>
-</dependency>
-```
-
-**ما تفعله هذه:**
-- **spring-boot-starter**: يوفر الوظائف الأساسية لـ Spring Boot
-- **openai-java**: SDK الرسمي لجافا للتواصل مع OpenAI API
-- **jackson-databind**: يدير تسلسل/فك تسلسل JSON لاستدعاءات API
-
-## كيف يعمل كل هذا معًا
-
-إليك التدفق الكامل عند تشغيل التطبيق:
-
-1. **بدء التشغيل**: يبدأ Spring Boot ويقرأ `application.properties`
-2. **إنشاء الخدمة**: تنشئ Spring الخدمة `FoundryLocalService` وتحقن قيم التكوين
-3. **الكشف عن النموذج**: إذا لم يتم تكوين نموذج، تستعلم الخدمة نقطة نهاية `/v1/models` في Foundry Local وتستخدم أول نموذج متاح تلقائيًا
-4. **إعداد العميل**: يقوم `@PostConstruct` بتهيئة عميل OpenAI للاتصال بـ Foundry Local
-5. **تنفيذ العرض التوضيحي**: ينفذ `CommandLineRunner` بعد بدء التشغيل
-6. **نداء AI**: يقوم العرض التوضيحي بنداء `foundryLocalService.chat()` مع رسالة اختبار
-7. **طلب API**: تبني الخدمة وترسل طلب متوافق مع OpenAI إلى Foundry Local
-8. **معالجة الاستجابة**: تستخرج الخدمة الرد وترجعه
-9. **العرض**: يطبع التطبيق الرد ثم يخرج
-
-## إعداد Foundry Local
-
-1. **قم بتثبيت Foundry Local** باستخدام التعليمات في قسم [المتطلبات المسبقة](#المتطلبات-المسبقة).
-
-2. **ابدأ الخدمة** (إذا لم تكن تعمل بالفعل):
-   ```bash
-   foundry service start
-   ```
-
-3. **تحقق من حالة الخدمة** لتأكيد أنها تعمل وتدوين المنفذ:
-   ```bash
-   foundry service status
-   ```
-
-4. **قم بتنزيل وتشغيل نموذج** (يتم التنزيل في التشغيل الأول، ويُخزن مؤقتًا للتشغيلات اللاحقة):
-   ```bash
-   foundry model run phi-4-mini
-   ```
-   يفتح هذا جلسة دردشة تفاعلية. يمكنك الخروج باستخدام `Ctrl+C`. يبقى النموذج محمّلًا في الخدمة.
-
-   > **نصيحة:** شغل `foundry model list` لرؤية جميع النماذج المتاحة. استبدل `phi-4-mini` بأي اسم مستعار من الكتالوج (مثلًا، `qwen2.5-0.5b` لنموذج أصغر/أسرع).
-
-5. **تحقق من تحميل النموذج:**
-   ```bash
-   foundry service ps
-   ```
-
-6. **حدث `application.properties`** إذا لزم الأمر:
-   - عنوان الـ `base-url` الافتراضي (`http://localhost:5273/v1`) يتطابق مع منفذ CLI الافتراضي. حدّثه فقط إذا أظهر `foundry service status` منفذًا مختلفًا.
-   - يتم **الكشف التلقائي عن النموذج** عند بدء التشغيل — لا حاجة للتكوين.
-
-   ```properties
-   foundry.local.base-url=http://localhost:5273/v1
-   # Model is auto-detected. Uncomment below to override:
-   # foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
-   ```
-
-## تشغيل التطبيق
-
-### الخطوة 1: تأكد من تحميل نموذج في Foundry Local
-```bash
-foundry service ps
-```
-إذا لم تُدرج نماذج، قم بتحميل واحد:
-```bash
-foundry model run phi-4-mini
-```
-
-### الخطوة 2: بناء التطبيق وتشغيله
-في نافذة طرفية منفصلة:
-```bash
-cd 04-PracticalSamples/foundrylocal
+```powershell
+$env:FOUNDRY_LOCAL_BASE_URL = "http://127.0.0.1:5273/v1"
+$env:FOUNDRY_LOCAL_MODEL = "qwen2.5-0.5b-instruct-generic-cpu:4"
 mvn spring-boot:run
 ```
 
-أو ابنِ وشغّل كملف JAR:
-```bash
-mvn clean package
+أو شغّل التطبيق المعبأ:
+
+```powershell
 java -jar target/foundry-local-spring-boot-0.0.1-SNAPSHOT.jar
 ```
 
-## الناتج المتوقع
+نقطة الدخول الوحيدة في Java هي `com.example.Application`. وهي تطبع نقطة النهاية المحددة،
+ومعرّف النموذج الفعلي، والمطالبة، والاستجابة المُنشأة، ثم تغلق سياق Spring
+والعميل HTTP. يؤدي فشل الاستدلال أو غياب نص الاستجابة إلى
+خروج يشير إلى الفشل بدلًا من عنصر نائب يبدو كأنه نجاح.
 
+### الإعدادات
+
+| متغير البيئة | القيمة الافتراضية | الغرض |
+| --- | --- | --- |
+| `FOUNDRY_LOCAL_BASE_URL` | `http://127.0.0.1:5273/v1` | نقطة نهاية HTTP على واجهة الاسترجاع المحلية، بما في ذلك `/v1` |
+| `FOUNDRY_LOCAL_MODEL` | فارغ | معرّف النموذج الدقيق؛ وإلا فسيُختار النموذج الوحيد المُعلن عنه |
+| `FOUNDRY_LOCAL_PROMPT` | سؤال من جملة واحدة عن النماذج المحلية | المطالبة التي يرسلها مشغّل وحدة التحكم |
+
+وسيطات Spring المكافئة هي `--foundry.local.base-url=...`,
+`--foundry.local.model=...`، و `--foundry.local.prompt=...`.
+لا تُقبل إلا نقاط نهاية HTTP على واجهة الاسترجاع المحلية. وتُرفض نقاط النهاية/السحابية البعيدة، و
+بيانات الاعتماد المضمّنة، وسلاسل الاستعلام، والمسارات التي لا تتضمن `/v1` ذلك.
+
+لا يعمل إعداد النموذج الفارغ إلا إذا أعلنت `/v1/models` عن نموذج واحد بالضبط.
+ليس بالضرورة أن يكون النموذج المُعلن عنه قد حُمّل. إذا أُعلن عن عدة نماذج،
+فعيّن المعرّف الدقيق للنموذج المحمّل بدلًا من الاعتماد على ترتيب الكتالوج.
+
+تستخدم الطلبات `temperature=0`، وحدًا أقصى قدره 150 رمزًا للمخرجات، ومهلة قدرها 120 ثانية، و
+لا تستخدم إعادة المحاولة تلقائيًا. حقل الطلب `max_tokens` مقصود؛ فهو
+مدعوم في عقد REST الخاص بـ Foundry Local، رغم أن OpenAI Java تضع علامة الإهمال
+على هذا الحقل للنماذج السحابية الأحدث. تُستمد هوية النموذج من الإعداد أو
+الاكتشاف، لا من ادعاءات النموذج عن نفسه.
+
+## التحقق المباشر
+
+أثناء تشغيل الخادم المحلي، شغّل جميع الاختبارات، بما فيها الاختبار المباشر الاختياري.
+استبدل منفذ نقطة النهاية بالقيمة التي يطبعها الخادم. أَحِط
+خصائص Maven ذات النقاط بعلامتي اقتباس في PowerShell:
+
+```powershell
+mvn "-Dfoundry.local.live=true" "-Dfoundry.local.base-url=http://127.0.0.1:5273/v1" "-Dfoundry.local.model=qwen2.5-0.5b-instruct-generic-cpu:4" verify
 ```
-=== Foundry Local Demo ===
-Calling Foundry Local service...
-Sending message: Hello! Can you tell me what you are and what model you're running?
-Response from Foundry Local:
-Hello! I'm Phi, an AI developed by Microsoft. I can assist with a wide variety of 
-tasks including answering questions, helping with analysis, creative writing, coding, 
-and general conversation. How can I help you today?
-=========================
-```
 
-## الخطوات التالية
+يستدعي الاختبار المباشر `Application.main`، ويزوّده بالحقيقة «عاصمة
+فرنسا هي باريس»، ويسأله عن المدينة، ثم يتحقق من أن النص المُنشأ فعليًا هو
+`Paris`. إنه يتحقق من نتيجة دلالية، لا من نجاح حالة HTTP فحسب.
 
-لمزيد من الأمثلة، راجع [الفصل 04: عينات عملية](../README.md)
+هذا اختبار تكامل، وليس معيارًا لقياس الدقة. أثناء التحقق، أجاب هذا
+النموذج ذو 0.5B عن مطالبة منفصلة «2 + 2» بـ `3` عبر كل من Java وREST
+المباشر. لا تعتمد عليه في الحساب أو الدقة الواقعية دون تحقق مستقل؛
+واستخدم أدوات حتمية لإجراء العمليات الحسابية.
 
 ## استكشاف الأخطاء وإصلاحها
 
-### المشاكل الشائعة
+| العَرَض | ما يجب التحقق منه |
+| --- | --- |
+| رفض الاتصال | انتظر رسالة الاستعداد؛ واستخدم المنفذ المطبوع و `/v1` المسار. |
+| الإعلان عن نماذج متعددة | عيّن `FOUNDRY_LOCAL_MODEL` إلى المعرّف الدقيق للنموذج المحمّل. |
+| النموذج غير موجود | استخدم `--list`، أو اسمح صراحةً بالتنزيل باستخدام `--download`. |
+| تعطّل موفّر GPU أو توقفه | استخدم نموذج وحدة المعالجة المركزية الصغير. لا يزال نموذج GPU المخزّن مؤقتًا بحاجة إلى موفّره. |
+| ما زالت الواجهة `initializing` | اقرأ `foundry server logs --lines 80`؛ أوقف الخدمة الخفية واستخدم أداة المساعدة لـ SDK. |
+| TLS لـ NuGet/فشل التنزيل | أصلح الاتصال بالشبكة أو استخدم البديل الموثّق لـ Windows x64 أعلاه. لا تعطّل TLS. |
+| المنفذ مشغول | استخدم `--port 0` واضبط Java باستخدام نقطة النهاية المطبوعة. |
+| لا توجد اختيارات أو النص فارغ | يتعمد التطبيق الإخفاق؛ افحص سجلات النموذج وبيئة التشغيل. |
 
-**"الاتصال مرفوض" أو "الخدمة غير متوفرة"**
-- تحقق من الخدمة: `foundry service status`
-- أعد التشغيل إذا لزم الأمر: `foundry service restart`
-- تحقق أن المنفذ في `application.properties` يطابق مخرج `foundry service status`
-- تأكد من أن URL ينتهي بـ `/v1`: `http://localhost:5273/v1`
+## المصدر والمراجع
 
-**"لم يتم العثور على نموذج" عند بدء التشغيل**
-- التطبيق يكتشف النموذج تلقائيًا. تأكد من تحميل نموذج واحد على الأقل: `foundry service ps`
-- إذا لم يتم تحميل أي نماذج: `foundry model run phi-4-mini`
-- إذا قمت بتعديل اسم النموذج في `application.properties`، تحقق من مطابقته للـ `foundry model list`
-
-**أخطاء "400 طلب سيئ"**
-- تحقق أن عنوان URL الأساسي يتضمن `/v1`: `http://localhost:5273/v1`
-- تأكد من استخدام `maxCompletionTokens()` بدلاً من `maxTokens()` (الطريقة المهجورة)
-
-**أخطاء تجميع Maven**
-- تأكد من وجود Java 21 أو أعلى: `java -version`
-- نظف وأعد البناء: `mvn clean compile`
-- تأكد من اتصال الإنترنت لتحميل الاعتماديات
-
-**مشاكل اتصال الخدمة**
-- إذا ظهرت رسالة `Request to local service failed`، شغّل: `foundry service restart`
-- تحقق من النماذج المحملة: `foundry service ps`
-- عرض سجلات الخدمة: `foundry service diag`
+- [Application.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/Application.java): مشغّل Spring Boot لمرة واحدة.
+- [FoundryLocalService.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/FoundryLocalService.java): اكتشاف مضبوط النوع وإكمالات محادثة محلية.
+- [FoundryLocalServiceTest.java](../../../../04-PracticalSamples/foundrylocal/src/test/java/com/example/FoundryLocalServiceTest.java): اختبارات عقد HTTP والمشغّل والاختبارات المباشرة.
+- [start-foundry.mjs](../../../../04-PracticalSamples/foundrylocal/scripts/start-foundry.mjs): خادم REST الرسمي لـ SDK مع اختيار نموذج مخزّن مؤقتًا والتنظيف.
+- [install-foundry-runtime.ps1](../../../../04-PracticalSamples/foundrylocal/scripts/install-foundry-runtime.ps1): بديل موثّق لبيئة التشغيل الأصلية على Windows x64.
+- [application.properties](../../../../04-PracticalSamples/foundrylocal/src/main/resources/application.properties), [pom.xml](../../../../04-PracticalSamples/foundrylocal/pom.xml)، و [package.json](../../../../04-PracticalSamples/foundrylocal/package.json): الإعدادات والتبعيات.
+- [تكامل REST لـ Foundry Local](https://learn.microsoft.com/azure/foundry-local/how-to/how-to-integrate-with-inference-sdks).
+- [إصدار Foundry Local 2.0.1 وملاحظات الترحيل](https://github.com/microsoft/Foundry-Local/releases/tag/v2.0.1).
+- [الفصل 04: أمثلة عملية](../README.md).
 
 ---
 
 <!-- CO-OP TRANSLATOR DISCLAIMER START -->
-**إخلاء المسؤولية**:  
-تمت ترجمة هذا المستند باستخدام خدمة الترجمة بالذكاء الاصطناعي [Co-op Translator](https://github.com/Azure/co-op-translator). بينما نسعى للدقة، يرجى العلم أن الترجمات الآلية قد تحتوي على أخطاء أو عدم دقة. يجب اعتبار المستند الأصلي بلغته الأصلية المصدر المعتمد. لأغراض المعلومات الحيوية، يُنصح بالترجمة الاحترافية البشرية. نحن غير مسؤولين عن أي سوء فهم أو تفسيرات خاطئة ناتجة عن استخدام هذه الترجمة.
+**تنويه**:
+تمت ترجمة هذا المستند باستخدام خدمة الترجمة بالذكاء الاصطناعي [Co-op Translator](https://github.com/Azure/co-op-translator). بينما نسعى للدقة، يرجى العلم أن الترجمات الآلية قد تحتوي على أخطاء أو عدم دقة. يجب اعتبار المستند الأصلي بلغته الأصلية المصدر الرسمي والمعتمد. للمعلومات الهامة، يُنصح بالاستعانة بترجمة بشرية محترفة. نحن غير مسؤولين عن أي سوء فهم أو تفسير ناتج عن استخدام هذه الترجمة.
 <!-- CO-OP TRANSLATOR DISCLAIMER END -->

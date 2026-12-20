@@ -1,354 +1,230 @@
-# Foundry Local Spring Boot Tutorial
+# Foundry Local Spring Boot ਟਿਊਟੋਰਿਅਲ
 
-## Table of Contents
+ਆਪਣੀ ਮਸ਼ੀਨ ਉੱਤੇ ਇੱਕ ਛੋਟਾ ਭਾਸ਼ਾ ਮਾਡਲ ਚਲਾਓ ਅਤੇ ਇਸਦੇ OpenAI-ਅਨੁਕੂਲ
+REST ਐਂਡਪੌਇੰਟ ਨੂੰ Java ਕੰਸੋਲ ਐਪਲੀਕੇਸ਼ਨ ਤੋਂ ਕਾਲ ਕਰੋ। Azure ਡਿਪਲੌਇਮੈਂਟ, Azure ਸਾਈਨ-ਇਨ,
+ਕਲਾਊਡ API ਕੁੰਜੀ ਜਾਂ ਕਲਾਊਡ ਇਨਫ਼ਰੈਂਸ ਦੀ ਵਰਤੋਂ ਨਹੀਂ ਕੀਤੀ ਜਾਂਦੀ। **GPT-5.6 Luna ਸਿਰਫ਼ Azure ਉੱਤੇ ਉਪਲਬਧ ਹੈ; ਇਸਨੂੰ
+Foundry Local ਮਾਡਲ ਵਜੋਂ ਕੌਂਫ਼ਿਗਰ ਨਾ ਕਰੋ.**
 
-- [Prerequisites](#prerequisites)
-- [Project Overview](#project-overview)
-- [Understanding the Code](#understanding-the-code)
-  - [1. Application Configuration (application.properties)](#1-application-configuration-applicationproperties)
-  - [2. Main Application Class (Application.java)](#2-main-application-class-applicationjava)
-  - [3. AI Service Layer (FoundryLocalService.java)](#3-ai-service-layer-foundrylocalservicejava)
-  - [4. Project Dependencies (pom.xml)](#4-project-dependencies-pomxml)
-- [How It All Works Together](#how-it-all-works-together)
-- [Setting Up Foundry Local](#setting-up-foundry-local)
-- [Running the Application](#running-the-application)
-- [Expected Output](#expected-output)
-- [Next Steps](#next-steps)
-- [Troubleshooting](#troubleshooting)
+## ਵਰਜਨ ਅਤੇ ਪੂਰਵ-ਲੋੜਾਂ
 
+| ਕੰਪੋਨੈਂਟ | ਵਰਜਨ |
+| --- | --- |
+| Java | 21 ਜਾਂ ਇਸ ਤੋਂ ਬਾਅਦ |
+| Maven | 3.6.3 ਜਾਂ ਇਸ ਤੋਂ ਬਾਅਦ |
+| Spring Boot | 4.1.1 |
+| OpenAI Java SDK | 4.63.1 |
+| Foundry Local SDK (ਸਥਾਨਕ REST ਸਰਵਰ) | 2.0.1 |
+| Node.js (ਸਥਾਨਕ REST ਸਰਵਰ) | 20 ਜਾਂ ਇਸ ਤੋਂ ਬਾਅਦ |
+| Foundry Local CLI (ਵਿਕਲਪਿਕ, ਵੱਖਰੀ ਰਿਲੀਜ਼) | 0.10.3 ਪ੍ਰੀਵਿਊ |
 
-## Prerequisites
+Spring Boot, Spring Framework, Jackson, JUnit ਅਤੇ Maven ਪਲੱਗਇਨ ਦੇ ਵਰਜਨਾਂ ਦਾ ਪ੍ਰਬੰਧ ਕਰਦਾ ਹੈ।
+ਇਹ ਉਦਾਹਰਨ ਸਿੱਧੇ OpenAI Java SDK ਦੀ ਵਰਤੋਂ ਕਰਦੀ ਹੈ, Spring AI ਦੀ ਨਹੀਂ। ਪੁਰਾਣੀ, ਨਾ-ਵਰਤੀ ਜਾਂਦੀ
+Spring AI ਮਾਈਲਸਟੋਨ ਪ੍ਰਾਪਰਟੀ ਅਤੇ ਰਿਪੋਜ਼ਟਰੀ ਹਟਾ ਦਿੱਤੇ ਗਏ ਹਨ।
 
-ਇਸ ਟਿਊਟੋਰਿਯਲ ਨੂੰ ਸ਼ੁਰੂ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ, ਯਕੀਨ ਕਰੋ ਕਿ ਤੁਹਾਡੇ ਕੋਲ:
+ਸਿਫ਼ਾਰਸ਼ ਕੀਤਾ ਸ਼ੁਰੂਆਤੀ ਮਾਡਲ ਹੈ **Qwen 2.5 0.5B**, CPU ਰੂਪ
+`qwen2.5-0.5b-instruct-generic-cpu:4` (ਕੈਟਾਲੌਗ ਵਿੱਚ ਲਗਭਗ 822 MB).
+ਇਸ ਲਈ GPU ਐਗਜ਼ਿਕਿਊਸ਼ਨ ਪ੍ਰੋਵਾਈਡਰਾਂ ਦੀ ਲੋੜ ਨਹੀਂ ਪੈਂਦੀ। ਹੋਰ ਸਮਰਥਿਤ, ਕੈਸ਼ ਕੀਤੇ ਛੋਟੇ ਮਾਡਲ
+ਸਪਸ਼ਟ ਤੌਰ 'ਤੇ ਚੁਣੇ ਜਾ ਸਕਦੇ ਹਨ। ਮਾਡਲ ਅਤੇ ਰਨਟਾਈਮ ਇੰਸਟਾਲ ਕਰਨ ਲਈ ਨੈੱਟਵਰਕ ਪਹੁੰਚ ਲੋੜੀਂਦੀ ਹੈ;
+ਪ੍ਰੌਮਪਟ ਅਤੇ ਇਨਫ਼ਰੈਂਸ ਸਥਾਨਕ ਹੀ ਰਹਿੰਦੇ ਹਨ। ਗੈਰ-ਜ਼ਰੂਰੀ ਟੈਲੀਮੈਟਰੀ ਬੰਦ ਹੋਣ ਦੇ ਬਾਵਜੂਦ Foundry Local ਘੱਟੋ-ਘੱਟ ਰਨਟਾਈਮ
+ਡਾਇਗਨੌਸਟਿਕ ਜਾਣਕਾਰੀ ਭੇਜ ਸਕਦਾ ਹੈ।
 
-- **Java 21 ਜਾਂ ਇਸ ਤੋਂ ਉਪਰ** ਤੁਹਾਡੇ ਸਿਸਟਮ 'ਤੇ ਇੰਸਟਾਲ ਹੈ
-- ਪ੍ਰੋਜੈਕਟ ਬਣਾਉਣ ਲਈ **Maven 3.6+**
-- **Foundry Local** ਇੰਸਟਾਲ ਅਤੇ ਚੱਲ ਰਿਹਾ ਹੈ
+ਇਸ ਨਮੂਨਾ ਡਾਇਰੈਕਟਰੀ ਤੋਂ ਹੇਠ ਲਿਖੀਆਂ ਕਮਾਂਡਾਂ ਚਲਾਓ।
 
-### **Foundry Local ਇੰਸਟਾਲ ਕਰੋ:**
+## Java ਬਣਾਓ ਅਤੇ ਟੈਸਟ ਕਰੋ
 
-> **ਨੋਟ:** Foundry Local CLI ਸਿਰਫ **Windows** ਅਤੇ **macOS** ਲਈ ਉਪਲਬਧ ਹੈ। Linux ਨੂੰ [Foundry Local SDKs](https://github.com/microsoft/Foundry-Local) (Python, JavaScript, C#, Rust) ਰਾਹੀਂ ਸਹਾਇਤਾ ਮਿਲਦੀ ਹੈ।
-
-```bash
-# ਵਿੰਡੋਜ਼
-winget install Microsoft.FoundryLocal
-
-# ਮੈਕਓਐਸ
-brew tap microsoft/foundrylocal
-brew install foundrylocal
+```powershell
+mvn clean verify
 ```
 
-ਇੰਸਟਾਲੇਸ਼ਨ ਨੂੰ ਚੈਕ ਕਰੋ:
-```bash
+HTTP ਕਾਂਟ੍ਰੈਕਟ ਟੈਸਟ ਇੱਕ ਅਸਥਾਈ ਲੂਪਬੈਕ ਸਰਵਰ ਚਾਲੂ ਕਰਦੇ ਹਨ ਅਤੇ ਅਸਲ
+OpenAI Java SDK ਦੀ ਜਾਂਚ ਕਰਦੇ ਹਨ। ਇਹ ਬੇਨਤੀ ਸੀਰੀਅਲਾਈਜ਼ੇਸ਼ਨ, ਮਾਡਲ ਖੋਜ, ਸਪਸ਼ਟ ਮਾਡਲ
+ਚੋਣ, ਅਸਪਸ਼ਟ ਜਾਂ ਗ਼ਲਤ-ਬਣਤਰ ਵਾਲੀਆਂ ਮਾਡਲ ਸੂਚੀਆਂ, HTTP ਤਰੁੱਟੀਆਂ, ਖਾਲੀ ਜਵਾਬਾਂ,
+ਸਿਰਫ਼-ਸਥਾਨਕ URL ਅਤੇ ਕਮਾਂਡ-ਲਾਈਨ ਤਰੁੱਟੀ ਦੇ ਅੱਗੇ ਭੇਜਣ ਦੀ ਜਾਂਚ ਕਰਦੇ ਹਨ। ਇਨ੍ਹਾਂ ਲਈ ਮਾਡਲ ਜਾਂ
+Maven ਨਿਰਭਰਤਾਵਾਂ ਇੰਸਟਾਲ ਕਰਨ ਤੋਂ ਇਲਾਵਾ ਨੈੱਟਵਰਕ ਪਹੁੰਚ ਦੀ ਲੋੜ ਨਹੀਂ। ਲਾਈਵ ਟੈਸਟ ਚੋਣਵਾਂ ਹੈ।
+
+## ਸਥਾਨਕ ਮਾਡਲ ਚਲਾਓ
+
+### ਸਿਫ਼ਾਰਸ਼ੀ: ਨਿਰਧਾਰਤ SDK ਸਰਵਰ
+
+Foundry Local ਲਈ ਕੋਈ ਮੂਲ Java SDK ਨਹੀਂ ਹੈ। ਛੋਟਾ Node.js ਹੈਲਪਰ ਅਧਿਕਾਰਤ SDK ਦਾ
+REST ਸਰਵਰ ਹੋਸਟ ਕਰਦਾ ਹੈ; ਐਪਲੀਕੇਸ਼ਨ ਅਤੇ ਚੈਟ ਬੇਨਤੀ Java ਵਿੱਚ ਹੀ ਰਹਿੰਦੇ ਹਨ।
+
+ਨਿਰਧਾਰਤ ਰਨਟਾਈਮ ਨਿਰਭਰਤਾਵਾਂ ਇੰਸਟਾਲ ਕਰੋ:
+
+```powershell
+npm ci
+```
+
+ਜੇ Windows x64, SDK ਦੇ ਮੂਲ ਇੰਸਟਾਲ ਦੌਰਾਨ NuGet ਤੱਕ ਨਹੀਂ ਪਹੁੰਚ ਸਕਦਾ, ਤਾਂ ਦਿੱਤਾ ਗਿਆ
+ਵਿਕਲਪ ਵਰਤੋ। ਇਹ ਮੇਲ ਖਾਂਦਾ ਅਧਿਕਾਰਤ GitHub ਰਨਟਾਈਮ ਆਰਕਾਈਵ ਡਾਊਨਲੋਡ ਕਰਦਾ ਹੈ,
+ਰਿਲੀਜ਼ ਦੇ SHA-256 ਡਾਈਜੈਸਟ ਦੀ ਜਾਂਚ ਕਰਦਾ ਹੈ ਅਤੇ ਇਸ ਦੀਆਂ DLL ਫ਼ਾਈਲਾਂ ਨੂੰ ਮੂਲ ਐਡਆਨ ਦੇ ਨਾਲ ਰੱਖਦਾ ਹੈ। ਇਹ
+TLS ਜਾਂਚ ਨੂੰ ਬੰਦ ਨਹੀਂ ਕਰਦਾ, ਐਡਮਿਨ ਅਧਿਕਾਰ ਨਹੀਂ ਮੰਗਦਾ ਅਤੇ SDK ਸਰੋਤ ਵਿੱਚ ਤਬਦੀਲੀ ਨਹੀਂ ਕਰਦਾ।
+
+```powershell
+npm ci --ignore-scripts
+pwsh -File ./scripts/install-foundry-runtime.ps1
+```
+
+ਇਸ ਮਸ਼ੀਨ ਉੱਤੇ ਪਹਿਲਾਂ ਹੀ ਕੈਸ਼ ਕੀਤੇ ਮਾਡਲਾਂ ਦੀ ਸੂਚੀ ਵੇਖੋ:
+
+```powershell
+npm run start:foundry -- --list
+```
+
+ਪਹਿਲੀ ਵਾਰ ਚਲਾਉਂਦੇ ਸਮੇਂ, ਛੋਟੇ CPU ਮਾਡਲ ਨੂੰ ਡਾਊਨਲੋਡ ਕਰਨ ਦੀ ਸਪਸ਼ਟ ਇਜਾਜ਼ਤ ਦਿਓ:
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --download --port 5273
+```
+
+ਅਗਲੀ ਵਾਰ ਚਲਾਉਂਦੇ ਸਮੇਂ, ਇਸਨੂੰ ਹਟਾ ਦਿਓ `--download` ਤਾਂ ਜੋ ਸਿਰਫ਼ ਕੈਸ਼ ਕੀਤਾ ਮਾਡਲ ਲਾਜ਼ਮੀ ਹੋਵੇ:
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --port 5273
+```
+
+ਹੈਲਪਰ ਪਹਿਲਾਂ ਮੇਲ ਖਾਂਦਾ ਕੈਸ਼ ਕੀਤਾ ਮਾਡਲ ਲੱਭਦਾ ਹੈ, ਉਪਨਾਮ ਜਾਂ ਸਟੀਕ ਰੂਪ ID ਸਵੀਕਾਰ ਕਰਦਾ ਹੈ,
+ਅਤੇ ਮਾਡਲ ਨਾ ਮਿਲਣ 'ਤੇ ਇਨਕਾਰ ਕਰਦਾ ਹੈ, ਜਦ ਤੱਕ `--download` ਦਿੱਤਾ ਨਾ ਹੋਵੇ। ਇਹ ਸਿਰਫ਼
+ਚੁਣੇ ਮਾਡਲ ਦਾ ਐਗਜ਼ਿਕਿਊਸ਼ਨ ਪ੍ਰੋਵਾਈਡਰ ਰਜਿਸਟਰ ਕਰਦਾ ਹੈ, ਜੇ ਉਸਦੀ ਲੋੜ ਹੋਵੇ। ਕੈਸ਼ ਕੀਤੇ GPU ਰੂਪਾਂ ਲਈ
+ਅਜੇ ਵੀ ਅਨੁਕੂਲ ਐਗਜ਼ਿਕਿਊਸ਼ਨ-ਪ੍ਰੋਵਾਈਡਰ ਪੈਕੇਜਾਂ ਅਤੇ ਡਰਾਈਵਰਾਂ ਦੀ ਲੋੜ ਹੋ ਸਕਦੀ ਹੈ।
+
+ਜੇ ਪੋਰਟ 5273 ਪਹਿਲਾਂ ਹੀ ਵਰਤੋਂ ਵਿੱਚ ਹੈ, ਤਾਂ `--port 0` ਕਿਸੇ ਉਪਲਬਧ ਪੋਰਟ ਲਈ ਦਿਓ। ਤਿਆਰ ਹੋਣ 'ਤੇ ਹੈਲਪਰ
+`FOUNDRY_LOCAL_BASE_URL`ਪ੍ਰਿੰਟ ਕਰਦਾ ਹੈ, ਸਟੀਕ `FOUNDRY_LOCAL_MODEL` ID ਅਤੇ ਇਸਦਾ PID।
+Java ਵਿੱਚ ਪ੍ਰਿੰਟ ਕੀਤਾ ਐਂਡਪੌਇੰਟ ਵਰਤੋ। Java ਚਲਾਉਂਦੇ ਸਮੇਂ ਇਹ ਟਰਮੀਨਲ ਖੁੱਲ੍ਹਾ ਰੱਖੋ;
+**Ctrl+C** REST ਸਰਵਰ ਰੋਕਦਾ ਹੈ ਅਤੇ ਮਾਡਲ ਨੂੰ ਮੈਮੋਰੀ ਤੋਂ ਹਟਾਉਂਦਾ ਹੈ।
+
+ਮੂਲ ਕੈਸ਼ ਹੈ `~/.foundry/cache/models`. ਸੈੱਟ ਕਰੋ `FOUNDRY_LOCAL_CACHE_DIR` ਕਿਸੇ
+ਹੋਰ ਮੌਜੂਦਾ ਕੈਸ਼ ਲਈ। ਲੌਗ ਅਤੇ ਹੈਲਪਰ ਦੀ ਸਥਿਤੀ ਇਸ ਨਮੂਨੇ ਦੀ
+`target/foundry-local` ਡਾਇਰੈਕਟਰੀ ਵਿੱਚ ਲਿਖੀ ਜਾਂਦੀ ਹੈ। ਚਲਾਉਣ ਤੋਂ ਪਹਿਲਾਂ ਹੈਲਪਰ ਰੋਕੋ `mvn clean`.
+
+### ਵਿਕਲਪਿਕ: Foundry Local CLI
+
+CLI ਅਤੇ SDK ਦੀਆਂ ਰਿਲੀਜ਼ਾਂ ਵੱਖਰੀਆਂ ਹਨ: CLI **0.10.3** SDK ਨੂੰ ਬੰਡਲ ਕਰਦਾ ਹੈ **1.2.4**;
+ਉੱਪਰਲਾ ਹੈਲਪਰ SDK ਵਰਤਦਾ ਹੈ **2.0.1**. ਨਵੀਨਤਮ CLI ਇੰਸਟਾਲ ਕਰਨ ਨਾਲ
+ਨਵੀਨਤਮ ਭਾਸ਼ਾ SDK ਇੰਸਟਾਲ ਨਹੀਂ ਹੁੰਦਾ। ਵੇਖੋ [CLI ਰਿਲੀਜ਼ ਨੋਟਸ](https://github.com/microsoft/Foundry-Local/releases/tag/cli-preview-0.10.3).
+
+Windows ਉੱਤੇ, ਜੇ CLI ਮੌਜੂਦ ਨਾ ਹੋਵੇ ਤਾਂ ਪ੍ਰਤੀ-ਯੂਜ਼ਰ ਇੰਸਟਾਲ ਕਮਾਂਡ ਵਰਤੋ:
+
+```powershell
+winget install --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+```
+
+ਜਾਂ ਮੌਜੂਦਾ ਇੰਸਟਾਲੇਸ਼ਨ ਨੂੰ ਅੱਪਗ੍ਰੇਡ ਕਰੋ:
+
+```powershell
+winget upgrade --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
 foundry --version
 ```
 
-## Project Overview
+CLI 0.10.x ਵਿੱਚ ਪੁਰਾਣੀਆਂ `foundry service` ਕਮਾਂਡਾਂ ਦੀ ਥਾਂ ਨਵੀਆਂ ਕਮਾਂਡਾਂ ਹਨ `foundry server`:
 
-ਇਹ ਪ੍ਰੋਜੈਕਟ ਚਾਰ ਮੁੱਖ ਹਿੱਸਿਆਂ ਦਾ ਸਮੁੱਚਾ ਹੈ:
-
-1. **Application.java** - ਮੁੱਖ Spring Boot ਐਪਲੀਕੇਸ਼ਨ ਇਨਟ੍ਰੀ ਪੌਇੰਟ
-2. **FoundryLocalService.java** - ਸੇਵਾ ਪਰਤ ਜੋ AI ਸੰਚਾਰ ਨੂੰ ਸੰਭਾਲਦਾ ਹੈ
-3. **application.properties** - Foundry Local ਸੰਪਰਕ ਲਈ ਵਿਵਸਥਾ
-4. **pom.xml** - Maven ਨਿਰਭਰਤਾਵਾਂ ਅਤੇ ਪ੍ਰੋਜੈਕਟ ਕਾਂਫਿਗਰੇਸ਼ਨ
-
-## Understanding the Code
-
-### 1. Application Configuration (application.properties)
-
-**ਫਾਇਲ:** `src/main/resources/application.properties`
-
-```properties
-foundry.local.base-url=http://localhost:5273/v1
-# foundry.local.model is auto-detected from Foundry Local. Set it here to override:
-# foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
+```powershell
+foundry server start --port 5273
+foundry cache list
+foundry model load qwen2.5-0.5b-instruct-generic-cpu:4
+foundry server status --output json
 ```
 
-**ਇਹ ਕੀ ਕਰਦਾ ਹੈ:**
-- **base-url**: ਦਰਸਾਉਂਦਾ ਹੈ ਕਿ Foundry Local ਕਿੱਥੇ ਚੱਲ ਰਿਹਾ ਹੈ, ਜਿੱਥੇ `/v1` ਪਾਥ OpenAI API ਕੁੰਮਪੈਟਬਿਲਟੀ ਲਈ ਸ਼ਾਮਲ ਹੈ। ਡਿਫ਼ੌਲਟ ਪੋਰਟ `5273` ਹੈ। ਜੇ ਪੋਰਟ ਵੱਖਰਾ ਹੈ, ਤਾਂ `foundry service status` ਨਾਲ ਜਾਂਚ ਕਰੋ।
-- **model** (ਵਿਕਲਪਿਕ): AI ਮਾਡਲ ਦਾ ਨਾਮ ਜਿਸਨੂੰ ਟੈਕਸਟ ਜਨਰੇਸ਼ਨ ਲਈ ਵਰਤਿਆ ਜਾਵੇ। **ਡੀਫੌਲਟ ਵਜੋਂ, ਐਪਲੀਕੇਸ਼ਨ Foundry Local ਦੇ `/v1/models` ਐਂਡਪੌਇੰਟ ਨੂੰ ਸਟਾਰਟਅੱਪ ’ਤੇ ਪੁੱਛ ਕੇ ਆਟੋ-ਡਿਟੈਕਟ ਕਰਦਾ ਹੈ, ਇਸ ਲਈ ਤੁਹਾਨੂੰ ਇਹ ਸੈੱਟ ਕਰਨ ਦੀ ਜ਼ਰੂਰਤ ਨਹੀਂ। ਤੁਸੀਂ ਚਾਹੋ ਤਾਂ ਅਪਨੀ ਮਰਜ਼ੀ ਨਾਲ ਸੈੱਟ ਕਰ ਸਕਦੇ ਹੋ।**
+`model load` ਲਈ ਪਹਿਲਾਂ ਤੋਂ ਡਾਊਨਲੋਡ ਕੀਤਾ ਮਾਡਲ ਲੋੜੀਂਦਾ ਹੈ। ਜਾਂਚ ਕਰੋ `foundry model --help` ਕਿ
+ਡਾਊਨਲੋਡ ਕਮਾਂਡਾਂ ਉਪਲਬਧ ਹਨ। ਸਥਿਤੀ ਆਉਟਪੁੱਟ ਵਿੱਚ ਦਿੱਤਾ ਅਸਲ ਐਂਡਪੌਇੰਟ ਵਰਤੋ; ਨਹੀਂ ਤਾਂ CLI
+ਆਪਣੇ ਆਪ ਨਿਰਧਾਰਤ ਕੀਤੀ ਪੋਰਟ ਵਰਤਦਾ ਹੈ। CLI ਅਤੇ SDK ਹੈਲਪਰ ਨੂੰ ਇੱਕੋ ਪੋਰਟ ਉੱਤੇ ਨਾ ਚਲਾਓ।
+ਕੰਮ ਮੁਕੰਮਲ ਹੋਣ 'ਤੇ:
 
-**ਮੁੱਖ ਧਾਰਨਾ:** Spring Boot ਇਹਨਾਂ ਪ੍ਰਾਪਰਟੀਜ਼ ਨੂੰ ਆਪਣੇ ਆਪ ਲੋਡ ਕਰਦਾ ਹੈ ਅਤੇ `@Value` ਐਨੋਟੇਸ਼ਨ ਰਾਹੀਂ ਤੁਹਾਡੇ ਐਪ ਵਿੱਚ ਉਪਲੱਬਧ ਕਰਵਾਉਂਦਾ ਹੈ।
-
-### 2. Main Application Class (Application.java)
-
-**ਫਾਇਲ:** `src/main/java/com/example/Application.java`
-
-```java
-@SpringBootApplication
-public class Application {
-    public static void main(String[] args) {
-        SpringApplication app = new SpringApplication(Application.class);
-        app.setWebApplicationType(WebApplicationType.NONE);  // ਕੋਈ ਵੈੱਬ ਸਰਵਰ ਲੋੜੀਂਦਾ ਨਹੀਂ
-        app.run(args);
-    }
+```powershell
+foundry server stop
 ```
 
-**ਇਹ ਕੀ ਕਰਦਾ ਹੈ:**
-- `@SpringBootApplication` Spring Boot ਆਟੋਕਾਨਫਿਗਰੇਸ਼ਨ ਚਾਲੂ ਕਰਦਾ ਹੈ
-- `WebApplicationType.NONE` ਦੱਸਦਾ ਹੈ ਕਿ ਇਹ ਕਮਾਂਡ-ਲਾਈਨ ਐਪ ਹੈ, ਵੈੱਬ ਸਰਵਰ ਨਹੀਂ
-- ਮੇਨ ਮੈਥਡ Spring ਐਪ ਸ਼ੁਰੂ ਕਰਦਾ ਹੈ
+## Java ਐਪਲੀਕੇਸ਼ਨ ਚਲਾਓ
 
-**ਡੈਮੋ ਰਨਰ:**
-```java
-@Bean
-public CommandLineRunner foundryLocalRunner(FoundryLocalService foundryLocalService) {
-    return args -> {
-        System.out.println("=== Foundry Local Demo ===");
-        System.out.println("Calling Foundry Local service...");
-        
-        String testMessage = "Hello! Can you tell me what you are and what model you're running?";
-        System.out.println("Sending message: " + testMessage);
-        
-        String response = foundryLocalService.chat(testMessage);
-        System.out.println("Response from Foundry Local:");
-        System.out.println(response);
-        System.out.println("=========================");
-    };
-}
-```
+ਦੂਜੇ ਟਰਮੀਨਲ ਵਿੱਚ, ਆਪਣੇ ਸਰਵਰ ਵੱਲੋਂ ਪ੍ਰਿੰਟ ਕੀਤਾ ਐਂਡਪੌਇੰਟ ਅਤੇ ਸਟੀਕ ਮਾਡਲ ID ਸੈੱਟ ਕਰੋ:
 
-**ਇਹ ਕੀ ਕਰਦਾ ਹੈ:**
-- `@Bean` ਇਕ ਕੰਪੋਨੈਂਟ ਬਣਾਉਂਦਾ ਹੈ ਜਿਸਨੂੰ Spring ਮੈਨੇਜ ਕਰਦਾ ਹੈ
-- `CommandLineRunner` Spring Boot ਦੇ ਸਟਾਰਟ ਹੋਣ ਤੋਂ ਬਾਅਦ ਕੋਡ ਚਲਾਉਂਦਾ ਹੈ
-- `foundryLocalService` Spring ਵੱਲੋਂ ਆਟੋਮੈਟਿਕ ਇੰਜੈਕਟ ਕੀਤਾ ਜਾਂਦਾ ਹੈ (ਡਿਪੈਂਡਸੀ ਇੰਜੈਕਸ਼ਨ)
-- AI ਨੂੰ ਟੈਸਟ ਸੁਨੇਹਾ ਭੇਜਦਾ ਹੈ ਅਤੇ ਉੱਤਰ ਦਿਖਾਉਂਦਾ ਹੈ
-
-### 3. AI Service Layer (FoundryLocalService.java)
-
-**ਫਾਇਲ:** `src/main/java/com/example/FoundryLocalService.java`
-
-#### ਕਾਂਫ਼ਿਗਰੇਸ਼ਨ ਇੰਜੈਕਸ਼ਨ:
-```java
-@Service
-public class FoundryLocalService {
-    
-    @Value("${foundry.local.base-url:http://localhost:5273/v1}")
-    private String baseUrl;
-    
-    @Value("${foundry.local.model:}")
-    private String model;    // ਖਾਲੀ ਹੋਣ ਦੀ ਆਟੋ-ਪਹਚਾਨ ਕੀਤੀ
-```
-
-**ਇਹ ਕੀ ਕਰਦਾ ਹੈ:**
-- `@Service` ਦੱਸਦਾ ਹੈ ਕਿ ਇਹ ਕਲਾਸ ਬਿਜ਼ਨੇਸ ਲੋਜਿਕ ਪ੍ਰਦਾਨ ਕਰਦੀ ਹੈ
-- `@Value` application.properties ਤੋਂ ਕਾਂਫਿਗਰੇਸ਼ਨ ਵੈਲਯੂਜ਼ ਇੰਜੈਕਟ ਕਰਦਾ ਹੈ
-- ਮਾਡਲ ਖਾਲੀ ਰਹਿੰਦਾ ਹੈ, ਜਿਸ ਨਾਲ Foundry Local ਤੋਂ ਆਟੋ-ਡਿਟੈਕਸ਼ਨ ਸਟਾਰਟਅੱਪ ’ਤੇ ਹੁੰਦੀ ਹੈ। ਇਸਦਾ ਮਤਲਬ ਹੈ ਕਿ ਐਪ ਕਿਸੇ ਵੀ ਮਾਡਲ ਨਾਲ ਕੰਮ ਕਰਦਾ ਹੈ ਜੋ Foundry Local ਵਿੱਚ ਲੋਡ ਹੈ ਬਿਨਾਂ ਹੱਥੋਂ ਕਾਂਫਿਗਰੇਸ਼ਨ ਕੀਤੇ।
-
-#### ਕਲਾਇਂਟ ਇਨਿਸ਼ੀਅਲਾਈਜ਼ੇਸ਼ਨ:
-```java
-@PostConstruct
-public void init() {
-    // ਜੇ ਸਪਸ਼ਟ ਤੌਰ 'ਤੇ ਸੰਰਚਿਤ ਨਾ ਕੀਤਾ ਗਿਆ ਹੋਵੇ ਤਾਂ Foundry Local ਤੋਂ ਮਾਡਲ ਨੂੰ ਆਪਣੇ ਆਪ ਪਛਾਣੋ
-    if (model == null || model.isBlank()) {
-        model = detectModel();
-    }
-
-    this.openAIClient = OpenAIOkHttpClient.builder()
-            .baseUrl(baseUrl)                // ਬੇਸ URL ਵਿੱਚ ਪਹਿਲਾਂ ਹੀ ਸੰਰਚਨਾ ਤੋਂ /v1 ਸ਼ਾਮਲ ਹੈ
-            .apiKey("not-needed")            // ਲੋਕਲ ਸਰਵਰ ਨੂੰ ਅਸਲੀ API ਕੁੰਜੀ ਦੀ ਲੋੜ ਨਹੀਂ ਹੈ
-            .build();
-}
-```
-
-**ਇਹ ਕੀ ਕਰਦਾ ਹੈ:**
-- `@PostConstruct` ਇਹ ਮੈਥਡ Spring ਸੇਵਾ ਬਣਾਉਣ ਤੋਂ ਬਾਅਦ ਚਲਾਉਂਦਾ ਹੈ
-- ਜੇ ਕੋਈ ਮਾਡਲ ਕੰਫਿਗਰ ਨਹੀਂ ਹੈ, ਤਾਂ ਇਹ Foundry Local ਦੇ `/v1/models` ਐਂਡਪੌਇੰਟ ਨੂੰ ਪੁੱਛਦਾ ਹੈ ਅਤੇ ਪਹਿਲਾ ਲੋਡ ਮਾਡਲ ਚੁਣਦਾ ਹੈ
-- OpenAI ਕਲਾਇਂਟ ਬਣਾਉਂਦਾ ਹੈ ਜੋ ਤੁਹਾਡੇ ਲੋਕਲ Foundry Local ਇੰਸਟੰਸ ਨੂੰ ਪੌਇੰਟ ਕਰਦਾ ਹੈ
-- application.properties ਤੋਂ ਮਿਲੇ base URL ਵਿੱਚ ਪਹਿਲਾਂ ਹੀ OpenAI API ਲਈ `/v1` ਸ਼ਾਮਲ ਹੈ
-- API ਕੁੰਜੀ "not-needed" ਹੈ ਕਿਉਂਕਿ ਲੋਕਲ ਵਿਕਾਸ ਲਈ ਪ੍ਰਮਾਣਿਕਰਨ ਦੀ ਜ਼ਰੂਰਤ ਨਹੀਂ
-
-#### ਚੈਟ ਮੈਥਡ:
-```java
-public String chat(String message) {
-    try {
-        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
-                .model(model)                    // ਕਿਹੜਾ AI ਮਾਡਲ ਵਰਤਣਾ ਹੈ
-                .addUserMessage(message)         // ਤੁਹਾਡਾ ਪ੍ਰਸ਼ਨ/ਪ੍ਰਾਂਪਟ
-                .maxCompletionTokens(150)        // ਜਵਾਬ ਦੀ ਲੰਬਾਈ ਸੀਮਤ ਕਰੋ
-                .temperature(0.7)                // ਰਚਨਾਤਮਕਤਾ ਨੂੰ ਕੰਟਰੋਲ ਕਰੋ (0.0-1.0)
-                .build();
-        
-        ChatCompletion chatCompletion = openAIClient.chat().completions().create(params);
-        
-        // API ਨਤੀਜੇ ਤੋਂ AI ਦਾ ਜਵਾਬ ਕੱਢੋ
-        if (chatCompletion.choices() != null && !chatCompletion.choices().isEmpty()) {
-            return chatCompletion.choices().get(0).message().content().orElse("No response found");
-        }
-        
-        return "No response content found";
-    } catch (Exception e) {
-        throw new RuntimeException("Error calling chat completion: " + e.getMessage(), e);
-    }
-}
-```
-
-**ਇਹ ਕੀ ਕਰਦਾ ਹੈ:**
-- **ChatCompletionCreateParams**: AI ਬੇਨਤੀ ਦੀ ਵਿਵਸਥਾ ਕਰਦਾ ਹੈ
-  - `model`: ਕਿਹੜਾ AI ਮਾਡਲ ਵਰਤਣਾ (ਇਹ Foundry ਮਾਡਲ ਸੂਚੀ ਦੇ ਆਈ.ਡੀ. ਨਾਲ਼ ਮਿਲਣਾ ਚਾਹੀਦਾ ਹੈ)
-  - `addUserMessage`: ਗੱਲਬਾਤ ਵਿੱਚ ਤੁਹਾਡਾ ਸੁਨੇਹਾ ਸ਼ਾਮਲ ਕਰਦਾ ਹੈ
-  - `maxCompletionTokens`: ਜਵਾਬ ਦੀ ਲੰਬਾਈ ਸੀਮਿਤ ਕਰਦਾ ਹੈ (ਸੰਸਾਧਨਾਂ ਦੀ ਬਚਤ ਲਈ)
-  - `temperature`: ਅਣਿਸ਼ਚਿਤਤਾ ਨੂੰ ਨਿਯੰਤਰਿਤ ਕਰਦਾ ਹੈ (0.0 = ਨਿਯਮਤ, 1.0 = ਰਚਨਾਤਮਕ)
-- **API ਕਾਲ**: Foundry Local ਨੂੰ ਬੇਨਤੀ ਭੇਜਦਾ ਹੈ
-- **ਜਵਾਬ ਸੰਭਾਲਣਾ**: AI ਦਾ ਪਾਠ ਸੁਰੱਖਿਅਤ ਤਰੀਕੇ ਨਾਲ ਕੱਢਦਾ ਹੈ
-- **ਗਲਤੀ ਸੱਚਾਲਣਾ**: Exceptions ਨੂੰ ਮਦਦਗਾਰ ਚੁੱਕ ਤੋਂ ਬੱਝਦਾ ਹੈ
-
-### 4. Project Dependencies (pom.xml)
-
-**ਮੁੱਖ ਨਿਰਭਰਤਾਵਾਂ:**
-
-```xml
-<!-- Spring Boot - Application framework -->
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter</artifactId>
-    <version>${spring-boot.version}</version>
-</dependency>
-
-<!-- OpenAI Java SDK - For AI API calls -->
-<dependency>
-    <groupId>com.openai</groupId>
-    <artifactId>openai-java</artifactId>
-    <version>2.12.0</version>
-</dependency>
-
-<!-- Jackson - JSON processing -->
-<dependency>
-    <groupId>com.fasterxml.jackson.core</groupId>
-    <artifactId>jackson-databind</artifactId>
-    <version>2.17.0</version>
-</dependency>
-```
-
-**ਇਹ ਕੀ ਕਰਦੇ ਹਨ:**
-- **spring-boot-starter**: ਕੋਰ Spring Boot ਕਾਰਜਿਕਤਾ ਦਿੰਦਾ ਹੈ
-- **openai-java**: API ਸੰਚਾਰ ਲਈ ਅਧਿਕਾਰਿਕ OpenAI Java SDK
-- **jackson-databind**: API ਕਾਲਾਂ ਲਈ JSON ਸੀਰੀਅਲਾਈਜ਼ੇਸ਼ਨ/ਡੀਸੀਰੀਅਲਾਈਜ਼ੇਸ਼ਨ ਸੰਭਾਲਦਾ ਹੈ
-
-## How It All Works Together
-
-ਐਪ ਚਲਾਉਂਦੇ ਸਮੇਂ ਪੂਰਾ ਫਲੋ ਇਸ ਤਰ੍ਹਾਂ ਹੈ:
-
-1. **ਸ਼ੁਰੂਆਤ**: Spring Boot ਚੱਲਦਾ ਹੈ ਅਤੇ `application.properties` ਨੂੰ ਪੜ੍ਹਦਾ ਹੈ
-2. **ਸੇਵਾ ਤਿਆਰ ਕਰਨੀ**: Spring `FoundryLocalService` ਬਣਾਉਂਦਾ ਹੈ ਅਤੇ ਕਾਂਫਿਗਰੇਸ਼ਨ ਵੈਲਯੂਜ਼ ਇੰਜੈਕਟ ਕਰਦਾ ਹੈ
-3. **ਮਾਡਲ ਪਤਾ ਲਗਾਉਣਾ**: ਜੇ ਮਾਡਲ ਨਹੀਂ ਦਿੱਤਾ, ਤਾਂ ਸੇਵਾ Foundry Local ਦੇ `/v1/models` ਨੂੰ ਪੁੱਛਦਾ ਹੈ ਅਤੇ ਪਹਿਲਾ ਉਪਲੱਬਧ ਮਾਡਲ ਵਰਤਦਾ ਹੈ
-4. **ਕਲਾਇੰਟ ਸੈਟਅੱਪ**: `@PostConstruct` OpenAI ਕਲਾਇੰਟ Foundry Local ਨਾਲ ਕਨੈਕਸ਼ਨ ਲਈ ਸ਼ੁਰੂ ਕਰਦਾ ਹੈ
-5. **ਡੈਮੋ ਚਲਾਉਣਾ**: `CommandLineRunner` ਸਟਾਰਟਅੱਪ ਬਾਅਦ ਚਲਾਇਆ ਜਾਂਦਾ ਹੈ
-6. **AI ਕਾਲ**: ਡੈਮੋ ਟੈਸਟ ਸੁਨੇਹਾ ਲਈ `foundryLocalService.chat()` ਕਾਲ ਕਰਦਾ ਹੈ
-7. **API ਬੇਨਤੀ**: ਸੇਵਾ OpenAI-ਕੰਪੈਟਿਬਲ ਬੇਨਤੀ ਬਣਾਉਂਦਾ ਅਤੇ Foundry Local ਨੂੰ ਭੇਜਦਾ ਹੈ
-8. **ਜਵਾਬ ਪ੍ਰੋਸੈਸਿੰਗ**: ਸੇਵਾ AI ਦੀ ਪਾਠ ਸੁਰੱਖਿਅਤ ਤਰੀਕੇ ਨਾਲ ਕੱਢਦਾ ਅਤੇ ਵਾਪਸ ਕਰਦਾ ਹੈ
-9. **ਦਿਖਾਵਾ**: ਐਪਲੀਕੇਸ਼ਨ ਜਵਾਬ ਪ੍ਰਿੰਟ ਕਰਦਾ ਹੈ ਅਤੇ ਬੰਦ ਹੋ ਜਾਂਦਾ ਹੈ
-
-## Setting Up Foundry Local
-
-1. [Prerequisites](#prerequisites) ਦੇ ਹਦਾਇਤਾਂ ਮੁਤਾਬਕ **Foundry Local ਇੰਸਟਾਲ ਕਰੋ।**
-
-2. **ਸੇਵਾ ਚਾਲੂ ਕਰੋ** (ਜੇ ਪਹਿਲਾਂ ਨਹੀਂ ਚੱਲ ਰਹੀ):
-   ```bash
-   foundry service start
-   ```
-
-3. ਸੇਵਾ ਦੀ ਸਥਿਤੀ ਜਾਂਚ ਕਰੋ ਕਿ ਇਹ ਚੱਲ ਰਹੀ ਹੈ ਤੇ ਪੋਰਟ ਨੋਟ ਕਰੋ:
-   ```bash
-   foundry service status
-   ```
-
-4. **ਮਾਡਲ ਡਾਊਨਲੋਡ ਅਤੇ ਚਲਾਓ** (ਪਹਿਲੀ ਵਾਰ ਡਾਊਨਲੋਡ ਹੁੰਦਾ ਹੈ, ਬਾਅਦ ਵਿੱਚ ਕੈਸ਼ ਕੀਤਾ ਜਾਂਦਾ ਹੈ):
-   ```bash
-   foundry model run phi-4-mini
-   ```
-   ਇਹ ਇੰਟਰਐਕਟਿਵ ਚੈਟ ਸੈਸ਼ਨ ਖੋਲਦਾ ਹੈ। ਤੁਸੀਂ `Ctrl+C` ਨਾਲ ਬਾਹਰ ਨਿਕਲ ਸਕਦੇ ਹੋ। ਮਾਡਲ ਸੇਵਾ ਵਿੱਚ ਲੋਡ ਰਹਿੰਦਾ ਹੈ।
-
-   > **ਟਿਪ:** `foundry model list` ਚਲਾਓ ਤਾਂ ਜੋ ਸਾਰੇ ਉਪਲਬਧ ਮਾਡਲ ਵੇਖ ਸਕੋ। `phi-4-mini` ਦੇ ਥਾਂ ਕੈਟਾਲੌਗ ਤੋਂ ਕਿਸੇ ਵੀ ਤਖ਼ਲੀਫ ਨਾਮ ਨੂੰ ਬਦਲੋ (ਜਿਵੇਂ ਕਿ ਛੋਟਾ/ਤੇਜ਼ ਮਾਡਲ ਲਈ `qwen2.5-0.5b`)।
-
-5. **ਕੰਫਰਮ ਕਰੋ ਕਿ ਮਾਡਲ ਲੋਡ ਹੈ:**
-   ```bash
-   foundry service ps
-   ```
-
-6. ਜੇ ਜ਼ਰੂਰਤ ਹੋਵੇ ਤਾਂ `application.properties` ਅਪਡੇਟ ਕਰੋ:
-   - ਡਿਫੌਲਟ `base-url` (`http://localhost:5273/v1`) CLI ਪੋਰਟ ਨਾਲ ਮੇਲ ਖਾਂਦਾ ਹੈ। ਸਿਰਫ ਜੇ `foundry service status` ਵਿੱਚ ਅਲੱਗ ਪੋਰਟ ਹੈ ਤਾਂ ਬਦਲੋ।
-   - ਮਾਡਲ ਸਟਾਰਟਅੱਪ ’ਤੇ **ਆਟੋ ਡਿਟੈਕਟ** ਹੁੰਦਾ ਹੈ — ਕੋਈ ਵਿਸ਼ੇਸ਼ ਵਿਵਸਥਾ ਲੋੜੀਂਦੀ ਨਹੀਂ।
-
-   ```properties
-   foundry.local.base-url=http://localhost:5273/v1
-   # Model is auto-detected. Uncomment below to override:
-   # foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
-   ```
-
-## Running the Application
-
-### ਕਦਮ 1: ਯਕੀਨ ਕਰੋ ਕਿ ਸੇਵਾ ਵਿੱਚ ਕੋਈ ਮਾਡਲ ਲੋਡ ਹੈ
-```bash
-foundry service ps
-```
-ਜੇ ਕੋਈ ਮਾਡਲ ਨਹੀਂ, ਤਾਂ ਲੋਡ ਕਰੋ:
-```bash
-foundry model run phi-4-mini
-```
-
-### ਕਦਮ 2: ਐਪਲੀਕੇਸ਼ਨ ਬਣਾਓ ਅਤੇ ਚਲਾਓ
-ਕਿਸੇ ਹੋਰ ਟਰਮੀਨਲ ਵਿੱਚ:
-```bash
-cd 04-PracticalSamples/foundrylocal
+```powershell
+$env:FOUNDRY_LOCAL_BASE_URL = "http://127.0.0.1:5273/v1"
+$env:FOUNDRY_LOCAL_MODEL = "qwen2.5-0.5b-instruct-generic-cpu:4"
 mvn spring-boot:run
 ```
 
-ਜਾਂ JAR ਵਜੋਂ ਬਣਾਓ ਅਤੇ ਚਲਾਓ:
-```bash
-mvn clean package
+ਜਾਂ ਪੈਕੇਜ ਕੀਤੀ ਐਪਲੀਕੇਸ਼ਨ ਚਲਾਓ:
+
+```powershell
 java -jar target/foundry-local-spring-boot-0.0.1-SNAPSHOT.jar
 ```
 
-## Expected Output
+ਇੱਕੋ Java ਐਂਟਰੀਪੌਇੰਟ ਹੈ `com.example.Application`. ਇਹ ਚੁਣਿਆ ਹੋਇਆ
+ਐਂਡਪੌਇੰਟ, ਅਸਲ ਮਾਡਲ ID, ਪ੍ਰੌਮਪਟ ਅਤੇ ਤਿਆਰ ਕੀਤਾ ਜਵਾਬ ਪ੍ਰਿੰਟ ਕਰਦਾ ਹੈ, ਫਿਰ ਆਪਣਾ Spring
+ਕਾਂਟੈਕਸਟ ਅਤੇ HTTP ਕਲਾਇੰਟ ਬੰਦ ਕਰਦਾ ਹੈ। ਇਨਫ਼ਰੈਂਸ ਅਸਫ਼ਲ ਹੋਣ ਜਾਂ ਜਵਾਬ ਦਾ ਲਿਖਤ ਹਿੱਸਾ ਨਾ ਮਿਲਣ 'ਤੇ
+ਸਫ਼ਲਤਾ ਵਰਗਾ ਖਾਲੀ ਜਵਾਬ ਦੇਣ ਦੀ ਥਾਂ ਅਸਫ਼ਲਤਾ ਨਾਲ ਬਾਹਰ ਨਿਕਲਦਾ ਹੈ।
 
+### ਕੌਂਫ਼ਿਗਰੇਸ਼ਨ
+
+| ਵਾਤਾਵਰਣ ਵੈਰੀਏਬਲ | ਮੂਲ ਮੁੱਲ | ਮਕਸਦ |
+| --- | --- | --- |
+| `FOUNDRY_LOCAL_BASE_URL` | `http://127.0.0.1:5273/v1` | ਲੂਪਬੈਕ HTTP ਐਂਡਪੌਇੰਟ, ਜਿਸ ਵਿੱਚ `/v1` |
+| `FOUNDRY_LOCAL_MODEL` | ਖਾਲੀ | ਸਟੀਕ ਮਾਡਲ ID; ਨਹੀਂ ਤਾਂ ਇੱਕੋ ਇਸ਼ਤਿਹਾਰ ਕੀਤੇ ਮਾਡਲ ਦੀ ਚੋਣ ਕਰੋ |
+| `FOUNDRY_LOCAL_PROMPT` | ਸਥਾਨਕ ਮਾਡਲਾਂ ਬਾਰੇ ਇੱਕ ਵਾਕ ਦਾ ਸਵਾਲ | ਕੰਸੋਲ ਰਨਰ ਵੱਲੋਂ ਭੇਜਿਆ ਪ੍ਰੌਮਪਟ |
+
+ਇਸਦੇ ਬਰਾਬਰ Spring ਆਰਗੂਮੈਂਟ ਹਨ `--foundry.local.base-url=...`,
+`--foundry.local.model=...`, ਅਤੇ `--foundry.local.prompt=...`.
+ਸਿਰਫ਼ ਲੂਪਬੈਕ HTTP ਐਂਡਪੌਇੰਟ ਸਵੀਕਾਰ ਕੀਤੇ ਜਾਂਦੇ ਹਨ। ਰਿਮੋਟ/ਕਲਾਊਡ ਐਂਡਪੌਇੰਟ, ਅੰਦਰ ਸ਼ਾਮਲ
+ਪ੍ਰਮਾਣ-ਪੱਤਰ, ਕਵੇਰੀ ਸਤਰਾਂ ਅਤੇ `/v1` ਤੋਂ ਬਿਨਾਂ ਵਾਲੇ ਪਾਥ ਰੱਦ ਕੀਤੇ ਜਾਂਦੇ ਹਨ।
+
+ਖਾਲੀ ਮਾਡਲ ਸੈਟਿੰਗ ਤਾਂ ਹੀ ਕੰਮ ਕਰਦੀ ਹੈ ਜਦੋਂ `/v1/models` ਬਿਲਕੁਲ ਇੱਕ ਮਾਡਲ ਦਾ ਇਸ਼ਤਿਹਾਰ ਕਰਦਾ ਹੋਵੇ।
+ਇਸ਼ਤਿਹਾਰ ਕੀਤਾ ਮਾਡਲ ਲਾਜ਼ਮੀ ਨਹੀਂ ਕਿ ਲੋਡ ਵੀ ਹੋਇਆ ਹੋਵੇ। ਜੇ ਕਈ ਮਾਡਲਾਂ ਦਾ ਇਸ਼ਤਿਹਾਰ ਹੋਵੇ,
+ਤਾਂ ਕੈਟਾਲੌਗ ਦੇ ਕ੍ਰਮ ਉੱਤੇ ਨਿਰਭਰ ਕਰਨ ਦੀ ਥਾਂ ਲੋਡ ਕੀਤੀ ਮਾਡਲ ਦੀ ਸਟੀਕ ID ਸੈੱਟ ਕਰੋ।
+
+ਬੇਨਤੀਆਂ ਵਿੱਚ `temperature=0`ਅਤੇ 150 ਟੋਕਨਾਂ ਦੀ ਆਉਟਪੁੱਟ ਸੀਮਾ, 120 ਸਕਿੰਟ ਦਾ ਟਾਈਮਆਉਟ ਅਤੇ
+ਆਟੋਮੈਟਿਕ ਮੁੜ-ਕੋਸ਼ਿਸ਼ਾਂ ਤੋਂ ਬਿਨਾਂ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ। `max_tokens` ਬੇਨਤੀ ਫ਼ੀਲਡ ਜਾਣ-ਬੁੱਝ ਕੇ ਵਰਤੀ ਗਈ ਹੈ:
+ਇਹ Foundry Local REST ਕਾਂਟ੍ਰੈਕਟ ਵਿੱਚ ਸਮਰਥਿਤ ਹੈ, ਭਾਵੇਂ OpenAI Java ਨਵੇਂ ਕਲਾਊਡ ਮਾਡਲਾਂ ਲਈ
+ਇਸ ਫ਼ੀਲਡ ਨੂੰ ਪੁਰਾਣਾ ਕਰਾਰ ਦਿੰਦਾ ਹੈ। ਮਾਡਲ ਦੀ ਪਛਾਣ ਕੌਂਫ਼ਿਗਰੇਸ਼ਨ ਜਾਂ ਖੋਜ ਤੋਂ ਮਿਲਦੀ ਹੈ,
+ਮਾਡਲ ਦੇ ਆਪਣੇ ਬਾਰੇ ਕੀਤੇ ਦਾਅਵਿਆਂ ਤੋਂ ਨਹੀਂ।
+
+## ਲਾਈਵ ਜਾਂਚ
+
+ਸਥਾਨਕ ਸਰਵਰ ਚੱਲਦਾ ਹੋਣ 'ਤੇ, ਚੋਣਵੇਂ ਲਾਈਵ ਟੈਸਟ ਸਮੇਤ ਸਾਰੇ ਟੈਸਟ ਚਲਾਓ।
+ਐਂਡਪੌਇੰਟ ਦੀ ਪੋਰਟ ਨੂੰ ਆਪਣੇ ਸਰਵਰ ਵੱਲੋਂ ਪ੍ਰਿੰਟ ਕੀਤੇ ਮੁੱਲ ਨਾਲ ਬਦਲੋ। PowerShell ਵਿੱਚ
+Maven ਪ੍ਰਾਪਰਟੀਆਂ ਨੂੰ ਹਵਾਲਾ-ਚਿੰਨ੍ਹਾਂ ਵਿੱਚ ਲਿਖੋ:
+
+```powershell
+mvn "-Dfoundry.local.live=true" "-Dfoundry.local.base-url=http://127.0.0.1:5273/v1" "-Dfoundry.local.model=qwen2.5-0.5b-instruct-generic-cpu:4" verify
 ```
-=== Foundry Local Demo ===
-Calling Foundry Local service...
-Sending message: Hello! Can you tell me what you are and what model you're running?
-Response from Foundry Local:
-Hello! I'm Phi, an AI developed by Microsoft. I can assist with a wide variety of 
-tasks including answering questions, helping with analysis, creative writing, coding, 
-and general conversation. How can I help you today?
-=========================
-```
 
-## Next Steps
+ਲਾਈਵ ਟੈਸਟ ਚਲਾਉਂਦਾ ਹੈ `Application.main`ਅਤੇ ਤੱਥ ਦਿੰਦਾ ਹੈ: "ਫ਼ਰਾਂਸ ਦੀ ਰਾਜਧਾਨੀ
+ਪੈਰਿਸ ਹੈ," ਫਿਰ ਸ਼ਹਿਰ ਬਾਰੇ ਪੁੱਛਦਾ ਹੈ ਅਤੇ ਜਾਂਚਦਾ ਹੈ ਕਿ ਅਸਲ ਵਿੱਚ ਤਿਆਰ ਕੀਤਾ ਲਿਖਤ
+`Paris`ਹੈ। ਇਹ ਸਿਰਫ਼ ਸਫ਼ਲ HTTP ਸਥਿਤੀ ਨਹੀਂ, ਸਗੋਂ ਅਰਥਪੂਰਨ ਨਤੀਜੇ ਦੀ ਜਾਂਚ ਕਰਦਾ ਹੈ।
 
-ਹੋਰ ਉਦਾਹਰਨਾਂ ਲਈ ਵੇਖੋ [Chapter 04: Practical samples](../README.md)
+ਇਹ ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਜਾਂਚ ਹੈ, ਸ਼ੁੱਧਤਾ ਦਾ ਬੈਂਚਮਾਰਕ ਨਹੀਂ। ਜਾਂਚ ਦੌਰਾਨ, ਇਸ
+0.5B ਮਾਡਲ ਨੇ ਵੱਖਰੇ "2 + 2" ਪ੍ਰੌਮਪਟ ਦਾ ਜਵਾਬ `3` Java ਅਤੇ ਸਿੱਧੇ
+REST ਰਾਹੀਂ ਦਿੱਤਾ। ਸੁਤੰਤਰ ਜਾਂਚ ਤੋਂ ਬਿਨਾਂ ਇਸ ਉੱਤੇ ਹਿਸਾਬ ਜਾਂ ਤੱਥਾਂ ਦੀ ਸ਼ੁੱਧਤਾ ਲਈ ਭਰੋਸਾ ਨਾ ਕਰੋ;
+ਗਣਨਾਵਾਂ ਲਈ ਨਿਰਧਾਰਤ ਨਤੀਜੇ ਦੇਣ ਵਾਲੇ ਟੂਲ ਵਰਤੋ।
 
-## Troubleshooting
+## ਸਮੱਸਿਆ-ਨਿਵਾਰਣ
 
-### ਆਮ ਸਮੱਸਿਆਵਾਂ
+| ਲੱਛਣ | ਜਾਂਚ |
+| --- | --- |
+| ਕਨੈਕਸ਼ਨ ਰੱਦ ਕੀਤਾ ਗਿਆ | ਤਿਆਰ ਹੋਣ ਦਾ ਸੁਨੇਹਾ ਆਉਣ ਤੱਕ ਉਡੀਕੋ; ਪ੍ਰਿੰਟ ਕੀਤੀ ਪੋਰਟ ਅਤੇ `/v1` ਪਾਥ ਵਰਤੋ। |
+| ਕਈ ਮਾਡਲਾਂ ਦਾ ਇਸ਼ਤਿਹਾਰ | ਸੈੱਟ ਕਰੋ `FOUNDRY_LOCAL_MODEL` ਲੋਡ ਕੀਤੇ ਮਾਡਲ ਦੀ ਸਟੀਕ ID ਲਈ। |
+| ਮਾਡਲ ਨਹੀਂ ਮਿਲਿਆ | ਵਰਤੋ `--list`, ਜਾਂ ਇਸ ਨਾਲ ਡਾਊਨਲੋਡ ਦੀ ਸਪਸ਼ਟ ਇਜਾਜ਼ਤ ਦਿਓ `--download`. |
+| GPU ਪ੍ਰੋਵਾਈਡਰ ਅਸਫ਼ਲ ਹੁੰਦਾ ਹੈ ਜਾਂ ਅਟਕ ਜਾਂਦਾ ਹੈ | ਛੋਟਾ CPU ਮਾਡਲ ਵਰਤੋ। ਕੈਸ਼ ਕੀਤੇ GPU ਮਾਡਲ ਲਈ ਵੀ ਇਸਦਾ ਪ੍ਰੋਵਾਈਡਰ ਲੋੜੀਂਦਾ ਹੈ। |
+| CLI ਚੱਲਦਾ ਰਹਿੰਦਾ ਹੈ `initializing` | ਵੇਖੋ `foundry server logs --lines 80`; ਡੈਮਨ ਰੋਕੋ ਅਤੇ SDK ਹੈਲਪਰ ਵਰਤੋ। |
+| NuGet TLS/ਡਾਊਨਲੋਡ ਅਸਫ਼ਲਤਾ | ਨੈੱਟਵਰਕ ਪਹੁੰਚ ਠੀਕ ਕਰੋ ਜਾਂ ਉੱਪਰ ਦਿੱਤਾ ਪ੍ਰਮਾਣਿਤ Windows x64 ਵਿਕਲਪ ਵਰਤੋ। TLS ਬੰਦ ਨਾ ਕਰੋ। |
+| ਪੋਰਟ ਵਰਤੋਂ ਵਿੱਚ ਹੈ | ਵਰਤੋ `--port 0` ਅਤੇ Java ਨੂੰ ਪ੍ਰਿੰਟ ਕੀਤੇ ਐਂਡਪੌਇੰਟ ਨਾਲ ਕੌਂਫ਼ਿਗਰ ਕਰੋ। |
+| ਕੋਈ ਚੋਣਾਂ ਨਹੀਂ ਜਾਂ ਖਾਲੀ ਲਿਖਤ | ਐਪ ਜਾਣ-ਬੁੱਝ ਕੇ ਅਸਫ਼ਲ ਹੁੰਦੀ ਹੈ; ਮਾਡਲ ਅਤੇ ਰਨਟਾਈਮ ਲੌਗ ਵੇਖੋ। |
 
-**"Connection refused" ਜਾਂ "Service unavailable"**
-- ਸੇਵਾ ਨੂੰ ਜਾਂਚੋ: `foundry service status`
-- ਜ਼ਰੂਰਤ ਹੋਵੇ ਤਾਂ ਮੁੜ ਚਾਲੂ ਕਰੋ: `foundry service restart`
-- ਯਕੀਨ ਕਰੋ ਕਿ `application.properties` ਵਿੱਚ ਪੋਰਟ `foundry service status` ਨਾਲ ਮੇਲ ਖਾਂਦਾ ਹੈ
-- URL `/v1` 'ਤੇ ਖਤਮ ਹੋਣਾ ਚਾਹੀਦਾ ਹੈ: `http://localhost:5273/v1`
+## ਸਰੋਤ ਅਤੇ ਹਵਾਲੇ
 
-**"No model found" ਸਟਾਰਟਅੱਪ ’ਤੇ**
-- ਐਪ ਆਟੋਮੈਟਿਕ ਮਾਡਲ ਡਿਟੈਕਟ ਕਰਦਾ ਹੈ। ਯਕੀਨ ਕਰੋ ਘੱਟੋ-ਘੱਟ ਇੱਕ ਮਾਡਲ ਲੋਡ ਹੈ: `foundry service ps`
-- ਜੇ ਮਾਡਲ ਨਹੀਂ ਹੈ: `foundry model run phi-4-mini`
-- ਜੇ ਤੁਸੀਂ `application.properties` ਵਿੱਚ ਮਾਡਲ ਦਾ ਨਾਮ ਦਿੱਤਾ ਹੈ, ਤਾਂ ਉਹ `foundry model list` ਨਾਲ ਮੇਲ ਖਾਂਦਾ ਹੈ ਜਾਂ ਨਹੀਂ ਦੇਖੋ
-
-**"400 Bad Request" errors**
-- ਯਕੀਨ ਕਰੋ base URL ਵਿੱਚ `/v1` ਸ਼ਾਮਲ ਹੈ: `http://localhost:5273/v1`
-- ਆਪਣੇ ਕੋਡ ਵਿੱਚ `maxCompletionTokens()` ਵਰਤੋ (ਪੁਰਾਣਾ `maxTokens()` ਨਾਮੁਮਕੀਨ ਹੈ)
-
-**Maven ਕੰਪਾਈਲੇਸ਼ਨ ਵਿੱਚ ਗਲਤੀਆਂ**
-- ਯਕੀਨ ਕਰੋ Java 21 ਜਾਂ ਉਸ ਤੋਂ ਉਪਰ ਹੈ: `java -version`
-- ਕਲੀਨ ਅਤੇ ਦੁਬਾਰਾ ਬਣਾਓ: `mvn clean compile`
-- ਨਿਰਭਰਤਾਵਾਂ ਡਾਊਨਲੋਡ ਕਰਨ ਲਈ ਇੰਟਰਨੈੱਟ ਕਨੈਕਸ਼ਨ ਜਾਂਚੋ
-
-**ਸੇਵਾ ਕਨੈਕਸ਼ਨ ਸਮੱਸਿਆਵਾਂ**
-- ਜੇ ਤੁਹਾਨੂੰ ਦਿਖਾਈ ਦੇ ਰਿਹਾ ਹੈ `Request to local service failed`, ਤਾਂ ਚਲਾਓ: `foundry service restart`
-- ਲੋਡ ਕੀਤੇ ਮਾਡਲ ਜਾਂਚੋ: `foundry service ps`
-- ਸੇਵਾ ਲੌਗ ਦੇਖੋ: `foundry service diag`
+- [Application.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/Application.java): ਇੱਕ ਵਾਰ ਚੱਲਣ ਵਾਲਾ Spring Boot ਰਨਰ।
+- [FoundryLocalService.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/FoundryLocalService.java): ਟਾਈਪ ਕੀਤੀ ਖੋਜ ਅਤੇ ਸਥਾਨਕ ਚੈਟ ਕੰਪਲੀਸ਼ਨ।
+- [FoundryLocalServiceTest.java](../../../../04-PracticalSamples/foundrylocal/src/test/java/com/example/FoundryLocalServiceTest.java): HTTP ਕਾਂਟ੍ਰੈਕਟ, ਰਨਰ ਅਤੇ ਲਾਈਵ ਟੈਸਟ।
+- [start-foundry.mjs](../../../../04-PracticalSamples/foundrylocal/scripts/start-foundry.mjs): ਕੈਸ਼ ਕੀਤੇ ਮਾਡਲ ਦੀ ਚੋਣ ਅਤੇ ਸਫ਼ਾਈ ਵਾਲਾ ਅਧਿਕਾਰਤ SDK REST ਸਰਵਰ।
+- [install-foundry-runtime.ps1](../../../../04-PracticalSamples/foundrylocal/scripts/install-foundry-runtime.ps1): ਪ੍ਰਮਾਣਿਤ Windows x64 ਮੂਲ-ਰਨਟਾਈਮ ਵਿਕਲਪ।
+- [application.properties](../../../../04-PracticalSamples/foundrylocal/src/main/resources/application.properties), [pom.xml](../../../../04-PracticalSamples/foundrylocal/pom.xml), ਅਤੇ [package.json](../../../../04-PracticalSamples/foundrylocal/package.json): ਕੌਂਫ਼ਿਗਰੇਸ਼ਨ ਅਤੇ ਨਿਰਭਰਤਾਵਾਂ।
+- [Foundry Local REST ਇੰਟੀਗ੍ਰੇਸ਼ਨ](https://learn.microsoft.com/azure/foundry-local/how-to/how-to-integrate-with-inference-sdks).
+- [Foundry Local 2.0.1 ਰਿਲੀਜ਼ ਅਤੇ ਮਾਈਗ੍ਰੇਸ਼ਨ ਨੋਟਸ](https://github.com/microsoft/Foundry-Local/releases/tag/v2.0.1).
+- [ਅਧਿਆਇ 04: ਵਿਹਾਰਕ ਨਮੂਨੇ](../README.md).
 
 ---
 
 <!-- CO-OP TRANSLATOR DISCLAIMER START -->
-**ਅਸਵੀਕਾਰੋक्ति**:  
-ਇਹ ਦਸਤਾਵੇਜ਼ AI ਅਨੁਵਾਦ ਸੇਵਾ [Co-op Translator](https://github.com/Azure/co-op-translator) ਦੀ ਵਰਤੋਂ ਕਰਕੇ ਅਨੁਵਾਦਿਤ ਕੀਤਾ ਗਿਆ ਹੈ। ਜਦੋਂ ਕਿ ਅਸੀਂ ਸਹੀਤਾ ਲਈ ਕੋਸ਼ਿਸ਼ ਕਰਦੇ ਹਾਂ, ਕਿਰਪਾ ਕਰਕੇ ਧਿਆਨ ਰੱਖੋ ਕਿ ਆਟੋਮੈਟਿਕ ਅਨੁਵਾਦਾਂ ਵਿੱਚ ਗਲਤੀਆਂ ਜਾਂ ਅਸੁਚਿਤਤਾ ਹੋ ਸਕਦੀ ਹੈ। ਮੂਲ ਦਸਤਾਵੇਜ਼ ਆਪਣੀ ਮੂਲ ਭਾਸ਼ਾ ਵਿੱਚ ਪ੍ਰਮਾਣਿਕ ਸਰੋਤ ਮੰਨਿਆ ਜਾਣਾ ਚਾਹੀਦਾ ਹੈ। ਜਰੂਰੀ ਜਾਣਕਾਰੀ ਲਈ, ਪੇਸ਼ੇਵਰ ਮਨੁੱਖੀ ਅਨੁਵਾਦ ਦੀ ਸਿਫਾਰਸ਼ ਕੀਤੀ ਜਾਂਦੀ ਹੈ। ਅਸੀਂ ਇਸ ਅਨੁਵਾਦ ਦੀ ਵਰਤੋਂ ਨਾਲ ਹੋਈ ਕਿਸੇ ਵੀ ਗਲਤ ਫਹਿਮੀ ਜਾਂ ਗਲਤ ਅਰਥ ਲੱਗਣ ਲਈ ਜ਼ਿੰਮੇਵਾਰ ਨਹੀਂ ਹਾਂ।
+**ਅਸਵੀਕਾਰੋਪਣ**:
+ਇਸ ਦਸਤਾਵੇਜ਼ ਦਾ ਅਨੁਵਾਦ ਏਆਈ ਅਨੁਵਾਦ ਸੇਵਾ [Co-op Translator](https://github.com/Azure/co-op-translator) ਦੀ ਵਰਤੋਂ ਕਰਕੇ ਕੀਤਾ ਗਿਆ ਹੈ। ਜਦੋਂ ਕਿ ਅਸੀਂ ਸਹੀਤਾਵਾਂ ਲਈ ਯਤਨਸ਼ੀਲ ਹਾਂ, ਕਿਰਪਾ ਕਰਕੇ ਧਿਆਨ ਰੱਖੋ ਕਿ ਸਵੈਚਾਲਿਤ ਅਨੁਵਾਦਾਂ ਵਿੱਚ ਗਲਤੀਆਂ ਜਾਂ ਅਸਮੱਤਿਆਵਾਂ ਹੋ ਸਕਦੀਆਂ ਹਨ। ਮੂਲ ਦਸਤਾਵੇਜ਼ ਆਪਣੀ ਮੂਲ ਭਾਸ਼ਾ ਵਿੱਚ ਅਧਿਕਾਰਕ ਸਰੋਤ ਮੰਨਿਆ ਜਾਣਾ ਚਾਹੀਦਾ ਹੈ। ਜਰੂਰੀ ਜਾਣਕਾਰੀ ਲਈ, ਪੇਸ਼ੇਵਰ ਮਨੁੱਖੀ ਅਨੁਵਾਦ ਦੀ ਸਿਫ਼ਾਰਸ਼ ਕੀਤੀ ਜਾਂਦੀ ਹੈ। ਅਸੀਂ ਇਸ ਅਨੁਵਾਦ ਦੇ ਉਪਯੋਗ ਤੋਂ ਪੈਦਾ ਹੋਣ ਵਾਲੀਆਂ ਕਿਸੇ ਵੀ ਗਲਤਫਹਿਮੀਆਂ ਜਾਂ ਗਲਤ ਵਿਆਖਿਆਵਾਂ ਲਈ ਜਵਾਬਦੇਹ ਨਹੀਂ ਹਾਂ।
 <!-- CO-OP TRANSLATOR DISCLAIMER END -->

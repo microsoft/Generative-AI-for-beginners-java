@@ -1,354 +1,230 @@
-# Hướng Dẫn Foundry Local Spring Boot
+# Hướng dẫn Spring Boot với Foundry Local
 
-## Mục Lục
+Chạy một mô hình ngôn ngữ nhỏ trên máy của bạn và gọi
+điểm cuối REST tương thích với OpenAI từ một ứng dụng Java chạy trong bảng điều khiển. Không triển khai lên Azure, đăng nhập Azure,
+dùng khóa API đám mây hay suy luận trên đám mây. **GPT-5.6 Luna chỉ có trên Azure; không
+cấu hình mô hình này làm mô hình Foundry Local.**
 
-- [Yêu cầu trước khi bắt đầu](#yêu-cầu-trước-khi-bắt-đầu)
-- [Tổng quan dự án](#tổng-quan-dự-án)
-- [Hiểu về mã nguồn](#hiểu-về-mã-nguồn)
-  - [1. Cấu hình ứng dụng (application.properties)](#1-cấu-hình-ứng-dụng-applicationproperties)
-  - [2. Lớp ứng dụng chính (Application.java)](#2-lớp-ứng-dụng-chính-applicationjava)
-  - [3. Lớp dịch vụ AI (FoundryLocalService.java)](#3-lớp-dịch-vụ-ai-foundrylocalservicejava)
-  - [4. Phụ thuộc dự án (pom.xml)](#4-phụ-thuộc-dự-án-pomxml)
-- [Cách mọi thứ hoạt động cùng nhau](#cách-mọi-thứ-hoạt-động-cùng-nhau)
-- [Cài đặt Foundry Local](#cài-đặt-foundry-local-1)
-- [Chạy ứng dụng](#chạy-ứng-dụng)
-- [Kết quả mong đợi](#kết-quả-mong-đợi)
-- [Bước tiếp theo](#bước-tiếp-theo)
-- [Khắc phục sự cố](#khắc-phục-sự-cố)
+## Phiên bản và điều kiện tiên quyết
 
+| Thành phần | Phiên bản |
+| --- | --- |
+| Java | 21 trở lên |
+| Maven | 3.6.3 trở lên |
+| Spring Boot | 4.1.1 |
+| OpenAI Java SDK | 4.63.1 |
+| Foundry Local SDK (máy chủ REST cục bộ) | 2.0.1 |
+| Node.js (máy chủ REST cục bộ) | 20 trở lên |
+| Foundry Local CLI (bản phát hành riêng, không bắt buộc) | bản xem trước 0.10.3 |
 
-## Yêu cầu trước khi bắt đầu
+Spring Boot quản lý các phiên bản của Spring Framework, Jackson, JUnit và plugin Maven.
+Ví dụ này sử dụng trực tiếp OpenAI Java SDK, không dùng Spring AI. Thuộc tính milestone cũ, không còn được sử dụng, của
+Spring AI và kho lưu trữ đã bị loại bỏ.
 
-Trước khi bắt đầu hướng dẫn này, hãy đảm bảo bạn có:
+Mô hình khởi đầu được khuyến nghị là **Qwen 2.5 0.5B**, biến thể CPU
+`qwen2.5-0.5b-instruct-generic-cpu:4` (xấp xỉ 822 MB trong danh mục).
+Mô hình này không yêu cầu các trình thực thi GPU. Có thể chọn rõ ràng các mô hình nhỏ khác được hỗ trợ và đã lưu trong bộ nhớ đệm.
+Việc cài đặt mô hình và môi trường chạy cần có kết nối mạng;
+prompt và quá trình suy luận vẫn chạy cục bộ. Foundry Local vẫn có thể xuất một lượng tối thiểu thông tin chẩn đoán của môi trường chạy
+ngay cả khi đã tắt các telemetry không thiết yếu.
 
-- **Java 21 hoặc cao hơn** đã cài đặt trên hệ thống của bạn
-- **Maven 3.6+** để xây dựng dự án
-- **Foundry Local** đã được cài đặt và đang chạy
+Chạy các lệnh sau từ thư mục ví dụ này.
 
-### **Cài đặt Foundry Local:**
+## Xây dựng và kiểm thử Java
 
-> **Lưu ý:** Foundry Local CLI hiện hỗ trợ trên **Windows** và **macOS**. Linux được hỗ trợ thông qua [Foundry Local SDKs](https://github.com/microsoft/Foundry-Local) (Python, JavaScript, C#, Rust).
-
-```bash
-# Windows
-winget install Microsoft.FoundryLocal
-
-# macOS
-brew tap microsoft/foundrylocal
-brew install foundrylocal
+```powershell
+mvn clean verify
 ```
 
-Kiểm tra cài đặt:
-```bash
+Các bài kiểm thử hợp đồng HTTP khởi chạy một máy chủ loopback tạm thời và kiểm thử OpenAI Java SDK thực tế.
+Chúng bao quát việc tuần tự hóa yêu cầu, khám phá mô hình, chọn mô hình tường minh, danh sách mô hình mơ hồ hoặc không hợp lệ, lỗi HTTP, phản hồi trống,
+URL chỉ dùng cục bộ và việc truyền lỗi từ dòng lệnh.
+Các bài kiểm thử không cần mô hình hay kết nối mạng ngoài việc cài đặt các phần phụ thuộc Maven.
+Bài kiểm thử trực tiếp chỉ chạy khi được bật.
+
+## Khởi chạy mô hình cục bộ
+
+### Khuyến nghị: máy chủ SDK được ghim phiên bản
+
+Không có Java SDK gốc cho Foundry Local. Trình trợ giúp Node.js nhỏ này lưu trữ máy chủ REST của SDK chính thức;
+ứng dụng và yêu cầu trò chuyện vẫn được viết bằng Java.
+
+Cài đặt các phần phụ thuộc môi trường chạy đã ghim phiên bản:
+
+```powershell
+npm ci
+```
+
+Nếu Windows x64 không thể kết nối NuGet trong quá trình cài đặt thành phần gốc của SDK, hãy dùng phương án dự phòng được cung cấp.
+Phương án này tải xuống kho lưu trữ môi trường chạy chính thức tương ứng từ GitHub, kiểm tra
+mã băm SHA-256 của bản phát hành và đặt các DLL bên cạnh tiện ích bổ sung gốc. Phương án này không
+tắt xác thực TLS, không yêu cầu quyền nâng cao và không chỉnh sửa mã nguồn SDK.
+
+```powershell
+npm ci --ignore-scripts
+pwsh -File ./scripts/install-foundry-runtime.ps1
+```
+
+Liệt kê các mô hình đã được lưu trong bộ nhớ đệm trên máy này:
+
+```powershell
+npm run start:foundry -- --list
+```
+
+Trong lần chạy đầu tiên, hãy cho phép tải xuống mô hình CPU nhỏ một cách tường minh:
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --download --port 5273
+```
+
+Trong các lần chạy tiếp theo, hãy bỏ qua `--download` để yêu cầu dùng mô hình đã lưu trong bộ nhớ đệm:
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --port 5273
+```
+
+Trình trợ giúp ưu tiên mô hình phù hợp đã lưu trong bộ nhớ đệm, chấp nhận bí danh hoặc ID biến thể chính xác,
+và từ chối khi không tìm thấy mô hình, trừ khi `--download` được cung cấp. Trình trợ giúp chỉ đăng ký trình thực thi của
+mô hình đã chọn nếu cần. Các biến thể GPU đã lưu trong bộ nhớ đệm vẫn có thể cần các gói trình thực thi tương thích
+và trình điều khiển phù hợp.
+
+Nếu cổng 5273 đang được sử dụng, hãy truyền `--port 0` để dùng một cổng còn trống. Khi sẵn sàng, trình trợ giúp sẽ in ra
+`FOUNDRY_LOCAL_BASE_URL`, ID `FOUNDRY_LOCAL_MODEL` chính xác và PID của mô hình.
+Dùng điểm cuối được in ra trong Java. Để cửa sổ dòng lệnh này mở trong khi chạy Java;
+**Ctrl+C** sẽ dừng máy chủ REST và giải phóng mô hình.
+
+Bộ nhớ đệm mặc định nằm tại `~/.foundry/cache/models`. Đặt `FOUNDRY_LOCAL_CACHE_DIR` để dùng một bộ nhớ đệm hiện có
+khác. Nhật ký và trạng thái của trình trợ giúp được ghi trong thư mục của ví dụ này.
+`target/foundry-local` Hãy dừng trình trợ giúp trước khi chạy `mvn clean`.
+
+### Không bắt buộc: Foundry Local CLI
+
+CLI và SDK có các bản phát hành độc lập: CLI **0.10.3** đóng gói SDK **1.2.4**;
+trong khi trình trợ giúp ở trên dùng SDK **2.0.1**. Việc cài đặt CLI mới nhất không cài đặt SDK ngôn ngữ mới nhất. Xem
+ghi chú phát hành của [CLI](https://github.com/microsoft/Foundry-Local/releases/tag/cli-preview-0.10.3).
+
+Trên Windows, nếu chưa có CLI, hãy dùng lệnh cài đặt cho từng người dùng:
+
+```powershell
+winget install --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+```
+
+Hoặc nâng cấp bản cài đặt hiện có:
+
+```powershell
+winget upgrade --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
 foundry --version
 ```
 
-## Tổng quan dự án
+CLI 0.10.x thay thế các lệnh cũ bằng `foundry service` các lệnh mới: `foundry server`:
 
-Dự án này bao gồm bốn thành phần chính:
-
-1. **Application.java** - Điểm khởi đầu ứng dụng Spring Boot chính
-2. **FoundryLocalService.java** - Lớp dịch vụ xử lý giao tiếp AI
-3. **application.properties** - Cấu hình kết nối Foundry Local
-4. **pom.xml** - Phụ thuộc Maven và cấu hình dự án
-
-## Hiểu về mã nguồn
-
-### 1. Cấu hình ứng dụng (application.properties)
-
-**Tệp:** `src/main/resources/application.properties`
-
-```properties
-foundry.local.base-url=http://localhost:5273/v1
-# foundry.local.model is auto-detected from Foundry Local. Set it here to override:
-# foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
+```powershell
+foundry server start --port 5273
+foundry cache list
+foundry model load qwen2.5-0.5b-instruct-generic-cpu:4
+foundry server status --output json
 ```
 
-**Chức năng:**
-- **base-url**: Xác định nơi Foundry Local đang chạy, bao gồm cả đường dẫn `/v1` để tương thích API OpenAI. Cổng mặc định là `5273`. Nếu cổng khác, kiểm tra bằng `foundry service status`.
-- **model** (tùy chọn): Tên mô hình AI được sử dụng cho việc tạo văn bản. **Theo mặc định, ứng dụng tự động phát hiện mô hình** bằng cách truy vấn endpoint `/v1/models` của Foundry Local khi khởi động, vì vậy bạn không cần thiết lập. Bạn vẫn có thể cấu hình rõ ràng để ghi đè nếu cần.
+`model load` yêu cầu đã có sẵn một mô hình đã tải xuống. Kiểm tra `foundry model --help` các lệnh tải xuống tại
+. Hãy dùng điểm cuối thực tế trong đầu ra trạng thái; nếu không, CLI sẽ dùng một cổng được tự động gán.
+Không khởi chạy CLI và trình trợ giúp SDK trên cùng một cổng. Khi hoàn tất:
+Khi hoàn tất:
 
-**Khái niệm chính:** Spring Boot tự động tải các thuộc tính này và cung cấp cho ứng dụng của bạn qua annotation `@Value`.
-
-### 2. Lớp ứng dụng chính (Application.java)
-
-**Tệp:** `src/main/java/com/example/Application.java`
-
-```java
-@SpringBootApplication
-public class Application {
-    public static void main(String[] args) {
-        SpringApplication app = new SpringApplication(Application.class);
-        app.setWebApplicationType(WebApplicationType.NONE);  // Không cần máy chủ web
-        app.run(args);
-    }
+```powershell
+foundry server stop
 ```
 
-**Chức năng:**
-- `@SpringBootApplication` kích hoạt cấu hình tự động Spring Boot
-- `WebApplicationType.NONE` cho biết ứng dụng là dòng lệnh, không phải web server
-- Phương thức main khởi chạy ứng dụng Spring
+## Chạy ứng dụng Java
 
-**Trình chạy Demo:**
-```java
-@Bean
-public CommandLineRunner foundryLocalRunner(FoundryLocalService foundryLocalService) {
-    return args -> {
-        System.out.println("=== Foundry Local Demo ===");
-        System.out.println("Calling Foundry Local service...");
-        
-        String testMessage = "Hello! Can you tell me what you are and what model you're running?";
-        System.out.println("Sending message: " + testMessage);
-        
-        String response = foundryLocalService.chat(testMessage);
-        System.out.println("Response from Foundry Local:");
-        System.out.println(response);
-        System.out.println("=========================");
-    };
-}
-```
+Trong cửa sổ dòng lệnh thứ hai, đặt điểm cuối và ID mô hình chính xác mà máy chủ của bạn đã in ra:
 
-**Chức năng:**
-- `@Bean` tạo một thành phần được quản lý bởi Spring
-- `CommandLineRunner` chạy mã sau khi Spring Boot khởi động
-- `foundryLocalService` được Spring tự động tiêm (dependency injection)
-- Gửi một tin nhắn thử nghiệm tới AI và hiển thị phản hồi
-
-### 3. Lớp dịch vụ AI (FoundryLocalService.java)
-
-**Tệp:** `src/main/java/com/example/FoundryLocalService.java`
-
-#### Tiêm cấu hình:
-```java
-@Service
-public class FoundryLocalService {
-    
-    @Value("${foundry.local.base-url:http://localhost:5273/v1}")
-    private String baseUrl;
-    
-    @Value("${foundry.local.model:}")
-    private String model;    // Tự động phát hiện nếu trống
-```
-
-**Chức năng:**
-- `@Service` cho biết lớp này cung cấp logic nghiệp vụ
-- `@Value` tiêm các giá trị cấu hình từ application.properties
-- Model mặc định rỗng, kích hoạt **tự động phát hiện** từ Foundry Local lúc khởi động. Điều này cho phép ứng dụng hoạt động với bất kỳ mô hình nào được tải trong Foundry Local mà không cần cấu hình thủ công.
-
-#### Khởi tạo client:
-```java
-@PostConstruct
-public void init() {
-    // Tự động phát hiện mô hình từ Foundry Local nếu không được cấu hình rõ ràng
-    if (model == null || model.isBlank()) {
-        model = detectModel();
-    }
-
-    this.openAIClient = OpenAIOkHttpClient.builder()
-            .baseUrl(baseUrl)                // URL cơ sở đã bao gồm /v1 từ cấu hình
-            .apiKey("not-needed")            // Máy chủ cục bộ không cần khóa API thực tế
-            .build();
-}
-```
-
-**Chức năng:**
-- `@PostConstruct` chạy phương thức này sau khi Spring tạo dịch vụ
-- Nếu chưa có mô hình, nó truy vấn endpoint `/v1/models` của Foundry Local và chọn mô hình đầu tiên được tải
-- Tạo client OpenAI trỏ tới Foundry Local trên máy của bạn
-- Base URL trong `application.properties` đã bao gồm `/v1` để tương thích API OpenAI
-- Khóa API được đặt là "not-needed" vì phát triển local không cần xác thực
-
-#### Phương thức chat:
-```java
-public String chat(String message) {
-    try {
-        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
-                .model(model)                    // Sử dụng mô hình AI nào
-                .addUserMessage(message)         // Câu hỏi/lời nhắc của bạn
-                .maxCompletionTokens(150)        // Giới hạn độ dài câu trả lời
-                .temperature(0.7)                // Điều khiển sự sáng tạo (0.0-1.0)
-                .build();
-        
-        ChatCompletion chatCompletion = openAIClient.chat().completions().create(params);
-        
-        // Trích xuất phản hồi của AI từ kết quả API
-        if (chatCompletion.choices() != null && !chatCompletion.choices().isEmpty()) {
-            return chatCompletion.choices().get(0).message().content().orElse("No response found");
-        }
-        
-        return "No response content found";
-    } catch (Exception e) {
-        throw new RuntimeException("Error calling chat completion: " + e.getMessage(), e);
-    }
-}
-```
-
-**Chức năng:**
-- **ChatCompletionCreateParams**: Cấu hình yêu cầu AI
-  - `model`: Chỉ định mô hình AI sử dụng (phải đúng ID từ `foundry model list`)
-  - `addUserMessage`: Thêm tin nhắn của bạn vào cuộc hội thoại
-  - `maxCompletionTokens`: Giới hạn độ dài phản hồi (tiết kiệm tài nguyên)
-  - `temperature`: Kiểm soát độ ngẫu nhiên (0.0 = cố định, 1.0 = sáng tạo)
-- **Gọi API**: Gửi yêu cầu tới Foundry Local
-- **Xử lý phản hồi**: Lấy nội dung phản hồi của AI an toàn
-- **Xử lý lỗi**: Bao bọc ngoại lệ với thông báo hữu ích
-
-### 4. Phụ thuộc dự án (pom.xml)
-
-**Phụ thuộc chính:**
-
-```xml
-<!-- Spring Boot - Application framework -->
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter</artifactId>
-    <version>${spring-boot.version}</version>
-</dependency>
-
-<!-- OpenAI Java SDK - For AI API calls -->
-<dependency>
-    <groupId>com.openai</groupId>
-    <artifactId>openai-java</artifactId>
-    <version>2.12.0</version>
-</dependency>
-
-<!-- Jackson - JSON processing -->
-<dependency>
-    <groupId>com.fasterxml.jackson.core</groupId>
-    <artifactId>jackson-databind</artifactId>
-    <version>2.17.0</version>
-</dependency>
-```
-
-**Chức năng:**
-- **spring-boot-starter**: Cung cấp chức năng cốt lõi Spring Boot
-- **openai-java**: SDK Java chính thức của OpenAI để giao tiếp API
-- **jackson-databind**: Xử lý tuần tự hóa/deserialization JSON cho các cuộc gọi API
-
-## Cách mọi thứ hoạt động cùng nhau
-
-Đây là quá trình khi bạn chạy ứng dụng:
-
-1. **Khởi động**: Spring Boot khởi động và đọc `application.properties`
-2. **Tạo dịch vụ**: Spring tạo `FoundryLocalService` và tiêm các giá trị cấu hình
-3. **Phát hiện mô hình**: Nếu không có mô hình cấu hình, dịch vụ truy vấn `/v1/models` của Foundry Local và tự động chọn mô hình đầu tiên có sẵn
-4. **Cài đặt client**: `@PostConstruct` khởi tạo client OpenAI kết nối với Foundry Local
-5. **Thực thi demo**: `CommandLineRunner` chạy sau khi khởi động
-6. **Gọi AI**: Demo gọi `foundryLocalService.chat()` với tin nhắn thử nghiệm
-7. **Yêu cầu API**: Dịch vụ xây dựng và gửi yêu cầu tương thích OpenAI tới Foundry Local
-8. **Xử lý phản hồi**: Dịch vụ trích xuất và trả về phản hồi của AI
-9. **Hiển thị**: Ứng dụng in phản hồi và thoát
-
-## Cài đặt Foundry Local
-
-1. **Cài đặt Foundry Local** theo hướng dẫn trong phần [Yêu cầu trước khi bắt đầu](#yêu-cầu-trước-khi-bắt-đầu).
-
-2. **Khởi động dịch vụ** (nếu chưa chạy):
-   ```bash
-   foundry service start
-   ```
-
-3. **Kiểm tra trạng thái dịch vụ** để xác nhận nó đang chạy và ghi nhớ cổng:
-   ```bash
-   foundry service status
-   ```
-
-4. **Tải xuống và chạy mô hình** (tải lần đầu, sau đó lưu cache để chạy tiếp):
-   ```bash
-   foundry model run phi-4-mini
-   ```
-   Điều này mở một phiên chat tương tác. Bạn có thể thoát bằng `Ctrl+C`. Mô hình vẫn được giữ trong dịch vụ.
-
-   > **Mẹo:** Chạy `foundry model list` để xem tất cả mô hình có sẵn. Thay `phi-4-mini` bằng bất kỳ bí danh nào trong danh mục (ví dụ: `qwen2.5-0.5b` cho mô hình nhỏ hơn/nhanh hơn).
-
-5. **Xác nhận mô hình đã được tải:**
-   ```bash
-   foundry service ps
-   ```
-
-6. **Cập nhật `application.properties` nếu cần:**
-   - `base-url` mặc định (`http://localhost:5273/v1`) khớp với cổng CLI mặc định. Chỉ cập nhật khi `foundry service status` cho cổng khác.
-   - Mô hình **tự động phát hiện** khi khởi động — không cần cấu hình.
-
-   ```properties
-   foundry.local.base-url=http://localhost:5273/v1
-   # Model is auto-detected. Uncomment below to override:
-   # foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
-   ```
-
-## Chạy ứng dụng
-
-### Bước 1: Đảm bảo có mô hình được tải trong Foundry Local
-```bash
-foundry service ps
-```
-Nếu không có mô hình nào, tải một mô hình:
-```bash
-foundry model run phi-4-mini
-```
-
-### Bước 2: Xây dựng và chạy ứng dụng
-Mở một terminal khác:
-```bash
-cd 04-PracticalSamples/foundrylocal
+```powershell
+$env:FOUNDRY_LOCAL_BASE_URL = "http://127.0.0.1:5273/v1"
+$env:FOUNDRY_LOCAL_MODEL = "qwen2.5-0.5b-instruct-generic-cpu:4"
 mvn spring-boot:run
 ```
 
-Hoặc đóng gói và chạy dưới dạng JAR:
-```bash
-mvn clean package
+Hoặc chạy ứng dụng đã được đóng gói:
+
+```powershell
 java -jar target/foundry-local-spring-boot-0.0.1-SNAPSHOT.jar
 ```
 
-## Kết quả mong đợi
+Điểm vào Java duy nhất là `com.example.Application`. Ứng dụng in ra điểm cuối được chọn,
+ID mô hình thực tế, prompt và phản hồi được tạo, sau đó đóng ngữ cảnh Spring
+và HTTP client. Nếu suy luận thất bại hoặc không có văn bản phản hồi, ứng dụng sẽ
+thoát với trạng thái lỗi thay vì đưa ra một giá trị giữ chỗ trông như thành công.
 
+### Cấu hình
+
+| Biến môi trường | Mặc định | Mục đích |
+| --- | --- | --- |
+| `FOUNDRY_LOCAL_BASE_URL` | `http://127.0.0.1:5273/v1` | Điểm cuối HTTP loopback, bao gồm `/v1` |
+| `FOUNDRY_LOCAL_MODEL` | Để trống | ID mô hình chính xác; nếu không, hãy chọn mô hình duy nhất được quảng bá |
+| `FOUNDRY_LOCAL_PROMPT` | Câu hỏi một câu về các mô hình cục bộ | Prompt được gửi bởi chương trình chạy trong bảng điều khiển |
+
+Các đối số Spring tương đương là `--foundry.local.base-url=...`,
+`--foundry.local.model=...`, và `--foundry.local.prompt=...`.
+Chỉ chấp nhận các điểm cuối HTTP loopback. Các điểm cuối/đám mây từ xa, thông tin xác thực nhúng,
+chuỗi truy vấn và đường dẫn không có `/v1` đều bị từ chối.
+
+Thiết lập mô hình để trống chỉ hoạt động khi `/v1/models` quảng bá chính xác một mô hình.
+Mô hình được quảng bá chưa chắc đã được tải. Nếu có nhiều mô hình được quảng bá,
+hãy đặt ID chính xác của mô hình đã tải thay vì dựa vào thứ tự trong danh mục.
+
+Các yêu cầu sử dụng `temperature=0`, giới hạn đầu ra 150 token, thời gian chờ 120 giây và
+không tự động thử lại. Trường `max_tokens` của yêu cầu là có chủ ý: trường này
+được hỗ trợ bởi hợp đồng REST của Foundry Local, mặc dù OpenAI Java đánh dấu
+trường đó là lỗi thời đối với các mô hình đám mây mới hơn. Danh tính mô hình lấy từ cấu hình hoặc
+quá trình khám phá, chứ không phải từ những gì mô hình tự nhận về mình.
+
+## Xác thực trực tiếp
+
+Khi máy chủ cục bộ đang chạy, hãy chạy tất cả các bài kiểm thử, bao gồm cả bài kiểm thử trực tiếp không bắt buộc.
+Thay cổng của điểm cuối bằng giá trị mà máy chủ của bạn in ra. Hãy đặt các thuộc tính Maven có dấu chấm trong PowerShell giữa dấu ngoặc kép:
+trong PowerShell:
+
+```powershell
+mvn "-Dfoundry.local.live=true" "-Dfoundry.local.base-url=http://127.0.0.1:5273/v1" "-Dfoundry.local.model=qwen2.5-0.5b-instruct-generic-cpu:4" verify
 ```
-=== Foundry Local Demo ===
-Calling Foundry Local service...
-Sending message: Hello! Can you tell me what you are and what model you're running?
-Response from Foundry Local:
-Hello! I'm Phi, an AI developed by Microsoft. I can assist with a wide variety of 
-tasks including answering questions, helping with analysis, creative writing, coding, 
-and general conversation. How can I help you today?
-=========================
-```
 
-## Bước tiếp theo
+Bài kiểm thử trực tiếp gọi `Application.main`, cung cấp thông tin “Thủ đô của
+Pháp là Paris”, yêu cầu nêu tên thành phố và xác nhận văn bản thực tế được tạo ra là
+`Paris`. Bài kiểm thử xác minh kết quả về mặt ngữ nghĩa, không chỉ kiểm tra trạng thái HTTP thành công.
 
-Để xem thêm ví dụ, tham khảo [Chương 04: Ví dụ thực tiễn](../README.md)
+Đây là bước kiểm tra tích hợp, không phải phép đo chuẩn về độ chính xác. Trong quá trình xác thực, mô hình
+0.5B này trả lời một prompt riêng “2 + 2” bằng `3` thông qua cả Java lẫn REST
+trực tiếp. Đừng dựa vào mô hình để tính toán hay đảm bảo độ chính xác thực tế nếu chưa xác minh độc lập;
+hãy dùng các công cụ xác định để tính toán.
 
 ## Khắc phục sự cố
 
-### Vấn đề thường gặp
+| Triệu chứng | Kiểm tra |
+| --- | --- |
+| Từ chối kết nối | Chờ thông báo sẵn sàng; dùng cổng được in ra và `/v1` đường dẫn. |
+| Có nhiều mô hình được quảng bá | Đặt `FOUNDRY_LOCAL_MODEL` thành ID chính xác của mô hình đã tải. |
+| Không tìm thấy mô hình | Dùng `--list`, hoặc cho phép tải xuống một cách tường minh bằng `--download`. |
+| Trình thực thi GPU bị lỗi hoặc treo | Dùng mô hình CPU nhỏ. Mô hình GPU đã lưu trong bộ nhớ đệm vẫn cần trình thực thi tương ứng. |
+| CLI vẫn ở trạng thái `initializing` | Đọc `foundry server logs --lines 80`; dừng daemon và dùng trình trợ giúp SDK. |
+| TLS của NuGet/lỗi tải xuống | Khắc phục sự cố mạng hoặc dùng phương án dự phòng Windows x64 đã xác minh ở trên. Không tắt TLS. |
+| Cổng đang được sử dụng | Dùng `--port 0` và cấu hình Java bằng điểm cuối được in ra. |
+| Không có lựa chọn hoặc văn bản trống | Ứng dụng cố ý báo lỗi; hãy kiểm tra nhật ký mô hình và môi trường chạy. |
 
-**"Connection refused" hoặc "Service unavailable"**
-- Kiểm tra dịch vụ: `foundry service status`
-- Khởi động lại nếu cần: `foundry service restart`
-- Đảm bảo cổng trong `application.properties` khớp với kết quả `foundry service status`
-- Đảm bảo URL kết thúc bằng `/v1`: `http://localhost:5273/v1`
+## Mã nguồn và tài liệu tham khảo
 
-**"Không tìm thấy mô hình" khi khởi động**
-- Ứng dụng tự động phát hiện mô hình. Đảm bảo ít nhất một mô hình được tải: `foundry service ps`
-- Nếu không có mô hình nào tải: `foundry model run phi-4-mini`
-- Nếu bạn đã ghi đè tên mô hình trong `application.properties`, xác nhận nó khớp với `foundry model list`
-
-**Lỗi "400 Bad Request"**
-- Kiểm tra base URL có chứa `/v1`: `http://localhost:5273/v1`
-- Đảm bảo bạn sử dụng `maxCompletionTokens()` trong mã (không dùng `maxTokens()` đã lỗi thời)
-
-**Lỗi biên dịch Maven**
-- Đảm bảo Java 21 hoặc cao hơn: `java -version`
-- Dọn dẹp và biên dịch lại: `mvn clean compile`
-- Kiểm tra kết nối internet để tải phụ thuộc
-
-**Vấn đề kết nối dịch vụ**
-- Nếu thấy lỗi `Request to local service failed`, chạy: `foundry service restart`
-- Kiểm tra mô hình đã tải: `foundry service ps`
-- Xem nhật ký dịch vụ: `foundry service diag`
+- [Application.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/Application.java): chương trình chạy Spring Boot một lần.
+- [FoundryLocalService.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/FoundryLocalService.java): khám phá có kiểu và hoàn tất trò chuyện cục bộ.
+- [FoundryLocalServiceTest.java](../../../../04-PracticalSamples/foundrylocal/src/test/java/com/example/FoundryLocalServiceTest.java): kiểm thử hợp đồng HTTP, chương trình chạy và kiểm thử trực tiếp.
+- [start-foundry.mjs](../../../../04-PracticalSamples/foundrylocal/scripts/start-foundry.mjs): máy chủ REST SDK chính thức, có chọn mô hình đã lưu trong bộ nhớ đệm và dọn dẹp.
+- [install-foundry-runtime.ps1](../../../../04-PracticalSamples/foundrylocal/scripts/install-foundry-runtime.ps1): phương án dự phòng môi trường chạy gốc Windows x64 đã xác minh.
+- [application.properties](../../../../04-PracticalSamples/foundrylocal/src/main/resources/application.properties), [pom.xml](../../../../04-PracticalSamples/foundrylocal/pom.xml), và [package.json](../../../../04-PracticalSamples/foundrylocal/package.json): cấu hình và các phần phụ thuộc.
+- [Tích hợp REST của Foundry Local](https://learn.microsoft.com/azure/foundry-local/how-to/how-to-integrate-with-inference-sdks).
+- [Bản phát hành Foundry Local 2.0.1 và ghi chú di chuyển](https://github.com/microsoft/Foundry-Local/releases/tag/v2.0.1).
+- [Chương 04: Ví dụ thực tiễn](../README.md).
 
 ---
 
 <!-- CO-OP TRANSLATOR DISCLAIMER START -->
-**Tuyên bố miễn trừ trách nhiệm**:  
-Tài liệu này đã được dịch bằng dịch vụ dịch thuật AI [Co-op Translator](https://github.com/Azure/co-op-translator). Mặc dù chúng tôi cố gắng đảm bảo độ chính xác, xin lưu ý rằng bản dịch tự động có thể chứa lỗi hoặc sự không chính xác. Tài liệu gốc bằng ngôn ngữ nguyên bản nên được coi là nguồn tin cậy chính thức. Đối với các thông tin quan trọng, nên sử dụng dịch thuật chuyên nghiệp bởi con người. Chúng tôi không chịu trách nhiệm đối với bất kỳ sự hiểu lầm hoặc giải thích sai nào phát sinh từ việc sử dụng bản dịch này.
+**Tuyên bố miễn trừ trách nhiệm**:
+Tài liệu này đã được dịch bằng dịch vụ dịch thuật AI [Co-op Translator](https://github.com/Azure/co-op-translator). Mặc dù chúng tôi cố gắng đảm bảo độ chính xác, xin lưu ý rằng bản dịch tự động có thể chứa lỗi hoặc sai sót. Tài liệu gốc bằng ngôn ngữ gốc nên được coi là nguồn tin chính thức. Đối với thông tin quan trọng, nên sử dụng dịch vụ dịch thuật chuyên nghiệp bởi con người. Chúng tôi không chịu trách nhiệm về bất kỳ hiểu lầm hoặc giải thích sai nào phát sinh từ việc sử dụng bản dịch này.
 <!-- CO-OP TRANSLATOR DISCLAIMER END -->

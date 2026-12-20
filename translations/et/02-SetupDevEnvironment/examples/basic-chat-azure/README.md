@@ -1,59 +1,67 @@
-# Põhiline vestlus Azure AI Foundry'ga - näide lõpust lõpuni
+# Lihtne vestlus Azure AI Foundryga – terviklik näide
 
-See näide on lihtne Spring Boot rakendus, mis ühendub **Azure AI Foundry** mudeliga, kasutades **võtmeta autentimist** (Microsoft Entra ID) ja testib teie seadistust. Kasutab Spring AI `ChatClient`i.
+See näide on lihtne Spring Booti rakendus, mis loob ühenduse **Azure AI Foundry** mudeliga, kasutades **võtmeta autentimist** (Microsoft Entra ID kaudu) ja testib teie seadistust. See kasutab Spring AI `ChatClient`kihti, mida toetab **ametlik OpenAI Java SDK** ja **Azure OpenAI v1** lõpp-punkt.
+
+Versioonid failis [pom.xml](../../../../../02-SetupDevEnvironment/examples/basic-chat-azure/pom.xml) on Spring Boot **4.1.1**, Spring AI **2.0.1**, OpenAI Java **4.63.1**, Azure Identity **1.18.6**, ja dotenv-java **3.2.0**. Näidis kasutab `spring-ai-starter-model-openai` ja deklareerib selgesõnaliselt `openai-java` ja `azure-identity`; Spring AI 2 eemaldas vana Azure OpenAI käivituskomponendi.
 
 ## Sisukord
 
-- [Nõuded](#nõuded)
-- [Kiire stardijuhend](#kiire-stardijuhend)
-- [Kuidas autentimine töötab](#kuidas-autentimine-töötab)
-- [Rakenduse käivitamine](#rakenduse-käivitamine)
-  - [Maveni kasutamine](#maveni-kasutamine)
-  - [VS Code'i kasutamine](#vs-codei-kasutamine)
-  - [Oodatud väljund](#oodatud-väljund)
-- [Konfiguratsioonijuhend](#konfiguratsioonijuhend)
-  - [Keskkonnamuutujad](#keskkonnamuutujad)
-  - [Springi konfiguratsioon](#springi-konfiguratsioon)
-- [Probleemide lahendamine](#probleemide-lahendamine)
-  - [Tavalised probleemid](#tavalised-probleemid)
-  - [Silumisrežiim](#silumisrežiim)
-- [Järgmised sammud](#järgmised-sammud)
-- [Võimalused](#võimalused)
+- [Eeltingimused](#prerequisites)
+- [Kiirkäivitus](#quick-start)
+- [Autentimise toimimine](#how-authentication-works)
+- [Rakenduse käivitamine](#running-the-application)
+  - [Maveni kasutamine](#using-maven)
+  - [VS Code'i kasutamine](#using-vs-code)
+  - [Oodatav väljund](#expected-output)
+- [Konfiguratsiooni viide](#configuration-reference)
+  - [Keskkonnamuutujad](#environment-variables)
+  - [Springi konfiguratsioon](#spring-configuration)
+- [Tõrkeotsing](#troubleshooting)
+  - [Levinud probleemid](#common-issues)
+  - [Silumisrežiim](#debug-mode)
+- [Järgmised sammud](#next-steps)
+- [Ressursid](#resources)
 
-## Nõuded
+## Eeltingimused
 
-Enne selle näite käivitamist veenduge, et teil on:
+Enne selle näite käivitamist veenduge, et teil oleks:
 
-- Azure AI Foundry ressurss koos `gpt-4o-mini` juurutusega — looge see käsuga `azd up` või käsitsi via [Azure AI Foundry seadistamisjuhend](../../getting-started-azure-openai.md)
-- Sellel ressursil **Cognitive Services OpenAI User** roll (Bicep mallid määravad selle teile automaatselt)
-- [Azure CLI (`az`)](https://learn.microsoft.com/cli/azure/install-azure-cli), sisse logitud käsuga `az login`
+- Azure AI Foundry ressurss, millel on `gpt-5.6-luna` juurutus – looge see käsuga `azd up` või käsitsi, järgides [Azure AI Foundry seadistamise juhendit](../../getting-started-azure-openai.md)
+- Selle ressursi jaoks **Cognitive Services OpenAI User** roll (Bicepi mallid määravad selle rolli teie eest)
+- Azure'i [Azure CLI (`az`)](https://learn.microsoft.com/cli/azure/install-azure-cli), millesse olete sisse logitud `az login`
 - Java 21+ ja Maven 3.9+
 
-> **API-võtit ei nõuta** — autentimine toimub võtmeta Microsoft Entra ID kaudu.
+> **API-võtit pole vaja** — autentimine toimub võtmeta Microsoft Entra ID kaudu.
 
-## Kiire stardijuhend
+## Kiirkäivitus
 
 ```bash
-# 1. Navigeeri projekti
+# 1. Navigate to project
 cd 02-SetupDevEnvironment/examples/basic-chat-azure
 
-# 2. Logi sisse, et võtmeta autentimine saaks tokeni
+# 2. Sign in so keyless auth can get a token
 az login
 
-# 3. Konfigureeri lõpp-punkt
-#    - Kui sa jooksutasid `azd up`, siis .env kirjutati sinu jaoks (loe see vahele).
-#    - Vastasel juhul kopeeri mall ja määra AZURE_OPENAI_ENDPOINT:
+# 3. Configure the endpoint
+#    - If you ran `azd up`, .env was written for you (skip this).
+#    - Otherwise copy the template and set AZURE_OPENAI_ENDPOINT:
 cp .env.example .env
 
-# 4. Käivita rakendus
+# 4. Run the application
 mvn spring-boot:run
 ```
 
-## Kuidas autentimine töötab
+## Autentimise toimimine
 
-See näide autentib end **Microsoft Entra ID** abil — API-võtit ei kasutata.
+See näide kasutab autentimiseks **Microsoft Entra ID-d** — API-võtit pole vaja.
 
-Kui on määratud ainult `spring.ai.azure.openai.endpoint` (ja pole api-key'd), loob Spring AI Azure OpenAI kliendi [`DefaultAzureCredential`](https://learn.microsoft.com/java/api/com.azure.identity.defaultazurecredential) abil. See mandaad automaatselt leiab teie kohalikust `az login` sessioonist tokeni või haldatu identiteedi kaudu, kui töötab Azure'is — nii toimib sama kood mõlemas keskkonnas ilma muudatusteta.
+Rakendus konfigureerib autentimise selgesõnaliselt failis [BasicChatApplication.java](../../../../../02-SetupDevEnvironment/examples/basic-chat-azure/src/main/java/com/example/BasicChatApplication.java):
+
+1. `azureCredential()` loob `BearerTokenCredential` kasutades `AuthenticationUtil.getBearerTokenSupplier` koos `DefaultAzureCredential` ja `https://ai.azure.com/.default` ulatusega.
+2. `azureOpenAiClient()` loob `OpenAIClient` koos `OpenAIOkHttpClient.builder()`, teisendab ressursi lõpp-punktiks `/openai/v1`ja edastab kandja mandaadi koos `.credential(...)`.
+3. `azureChatModel()` edastab selle kliendi Spring AI `OpenAiChatModel`käsutusse, mis toetab õppetunni `ChatClient`.
+
+Need selgesõnalised oad takistavad globaalsel `OPENAI_API_KEY` Azure'i autentimist üle kirjutamast. API-võtme väljajätmine YAML-failist üksi ei taga autentimise seadistamist. `DefaultAzureCredential` saab kohalikult kasutada teie `az login` seanssi või Azure'i hallatavat identiteeti; valitud identiteedil peab olema eespool loetletud ressursiroll.
 
 ## Rakenduse käivitamine
 
@@ -66,16 +74,21 @@ mvn spring-boot:run
 ### VS Code'i kasutamine
 
 1. Avage projekt VS Code'is
-2. Vajutage `F5` või kasutage paneeli "Run and Debug"
-3. Valige konfiguratsioon "Spring Boot-BasicChatApplication"
+2. Vajutage `F5` või kasutage paneeli „Run and Debug“
+3. Valige konfiguratsioon „Spring Boot-BasicChatApplication“
 
-> **Märkus**: VS Code konfiguratsioon laadib automaatselt teie .env faili
+> **Märkus**: Rakendus laadib faili `.env` oma töökataloogist, ka siis, kui see käivitatakse VS Code'ist.
 
-### Oodatud väljund
+### Oodatav väljund
 
-```
+Näidisväljund pärast edukat käivitamist (käivituslogid on välja jäetud; vastuse sõnastus võib erineda):
+
+```text
 Starting Basic Chat with Azure OpenAI...
-Environment variables loaded successfully
+Environment variables loaded from .env file
+Endpoint: https://your-resource.openai.azure.com/
+Deployment: gpt-5.6-luna
+Auth: keyless (Microsoft Entra ID via DefaultAzureCredential)
 Connecting to Azure OpenAI...
 Sending prompt: What is AI in a short sentence? Max 100 words.
 
@@ -87,83 +100,103 @@ AI, or Artificial Intelligence, is the simulation of human intelligence in machi
 Success! Azure OpenAI connection is working correctly.
 ```
 
-## Konfiguratsioonijuhend
+## Konfiguratsiooni viide
 
 ### Keskkonnamuutujad
 
-| Muutuja | Kirjeldus | Kohustuslik | Näide |
+| Muutuja | Kirjeldus | Nõutav | Näide |
 |----------|-------------|----------|---------|
 | `AZURE_OPENAI_ENDPOINT` | Foundry (Azure OpenAI) lõpp-punkti URL | Jah | `https://my-resource.openai.azure.com/` |
-| `AZURE_OPENAI_DEPLOYMENT` | Vestlusmudeli juurutuse nimi | Ei | `gpt-4o-mini` (vaikimisi) |
+| `AZURE_OPENAI_DEPLOYMENT` | Vestlusmudeli juurutuse nimi | Ei | `gpt-5.6-luna` (vaikimisi) |
 
-> API-võtme muutujat **puudub** — autentimine on võtmeta (Microsoft Entra ID kaudu `az login`).
+> Puudub **API-võtme** muutuja — autentimine toimub võtmeta (Microsoft Entra ID kaudu, kasutades `az login`).
 
 ### Springi konfiguratsioon
 
-Fail `application.yml` seadistab:
-- **Lõpp-punkt**: `${AZURE_OPENAI_ENDPOINT}` - Keskkonnamuutuja põhjal
-- **Juurutus**: `${AZURE_OPENAI_DEPLOYMENT:gpt-4o-mini}` - Keskkonnamuutuja koos varuväärtusega
-- **Autentimine**: võtmeta — pole `api-key` määratud, Spring AI kasutab `DefaultAzureCredential`i
-- **Temperatuur**: `0.7` - Kontroller loovust (0.0 = deterministlik, 1.0 = loov)
-- **Maksimaalne sümbolite arv**: `500` - Maksimaalne vastuse pikkus
+Faili [application.yml](../../../../../02-SetupDevEnvironment/examples/basic-chat-azure/src/main/resources/application.yml) sätted kasutavad `spring.ai.openai` prefiksit ja lihtsustatud vestlusomadusi (pole `options` plokki):
 
-## Probleemide lahendamine
+```yaml
+spring:
+  ai:
+    openai:
+      base-url: ${AZURE_OPENAI_ENDPOINT}
+      microsoft-foundry: true
+      chat:
+        model: ${AZURE_OPENAI_DEPLOYMENT:gpt-5.6-luna}
+        reasoning-effort: none
+        max-completion-tokens: 500
+```
 
-### Tavalised probleemid
+`model` on **Azure'i juurutuse nimi**. Autentimine toimub eespool kirjeldatud selgesõnaliste ubade kaudu, mitte `api-key` sätte kaudu. Õppetund keelab arutluse ja piirab lõpetuse tokenite arvu 500-ga; see jätab `temperature` ja pärand- `max-tokens` määramata.
+
+Microsoft soovitab uute rakenduste jaoks kasutada [ametlikku OpenAI SDK-d koos Azure OpenAI v1 ja Responses API-ga](https://learn.microsoft.com/azure/foundry/openai/supported-languages?pivots=programming-language-java). Chat Completions on selle olemasoleva sõnumipõhise õppetunni jaoks endiselt toetatud. GPT-5.6 puhul peavad Chat Completionsi tööriistu sisaldavad päringud määrama `reasoning_effort` väärtuseks `none`; arutluse ja tööriistade kombineerimisel kasutage Responses API-t. Vaadake [arutlusmudelite tööriistakutseid](https://learn.microsoft.com/azure/foundry/openai/how-to/reasoning#tool-calling-with-reasoning-models).
+
+## Tõrkeotsing
+
+### Levinud probleemid
 
 <details>
-<summary><strong>Viga: 401 / "PermissionDenied" / tokeni vead</strong></summary>
+<summary><strong>Viga: 401 / „PermissionDenied“ / tõrked tokeniga</strong></summary>
 
-- Käivitage `az login` — võtmeta autentimine vajab aktiivset sisselogimist tokeni saamiseks
-- Kontrollige, et teie kontol oleks sellel ressursil **Cognitive Services OpenAI User** roll
-- Kui just määrasite rolli, oodake minut, et see jõustuks
-- Veenduge, et olete õiges tenant/ tellimuses (`az account show`)
+- Käivitage `az login` — võtmeta autentimiseks on tokeni saamiseks vaja aktiivset sisselogimist
+- Veenduge, et teie kontol oleks ressursi jaoks roll **Cognitive Services OpenAI User** ressursi juures
+- Kui määrasite rolli just nüüd, oodake selle jõustumist minut
+- Veenduge, et oleksite õiges rentnikus ja/tellimuses (`az account show`)
 </details>
 
 <details>
-<summary><strong>Viga: "Lõpp-punkt ei kehti" / ühenduse vead</strong></summary>
+<summary><strong>Viga: „Lõpp-punkt ei ole kehtiv“ / ühenduse vead</strong></summary>
 
-- Veenduge, et `AZURE_OPENAI_ENDPOINT` on täielik põhja-URL (nt `https://your-resource.openai.azure.com/`)
-- Kontrollige, kas kaldkriips lõpus on järjekindel
-- Kontrollige, et lõpp-punkt vastab loodud ressursile (`azd env get-values`)
+- Veenduge, et `AZURE_OPENAI_ENDPOINT` oleks täielik baasaadress (nt `https://your-resource.openai.azure.com/`)
+- Kontrollige, kas lõpus oleva kaldkriipsu kasutus on järjepidev
+- Veenduge, et lõpp-punkt vastaks ettevalmistatud ressursile (`azd env get-values`)
 </details>
 
 <details>
-<summary><strong>Viga: "Juurutus ei leitud"</strong></summary>
+<summary><strong>Viga: „Juurutust ei leitud“</strong></summary>
 
-- Kontrollige, et `AZURE_OPENAI_DEPLOYMENT` vastab Azure juurutuse nimele
-- Kontrollige, et mudel on edukalt juurutatud ja aktiivne
-- Vaikimisi juurutuse nimi on `gpt-4o-mini`
+- Veenduge, et `AZURE_OPENAI_DEPLOYMENT` vastaks Azure'i juurutuse nimele
+- Kontrollige, kas mudel on edukalt juurutatud ja aktiivne
+- Vaikimisi juurutuse nimi on `gpt-5.6-luna`
 </details>
 
 <details>
-<summary><strong>VS Code: Keskkonnamuutujad ei laadi</strong></summary>
+<summary><strong>Viga: 429 / päringumäära limiit ületatud</strong></summary>
 
-- Veenduge, et `.env` fail asub projekti juurkaustas (samas tasemel kui `pom.xml`)
+- GPT-5.6 Luna vaikejuurutuse Global Standardi maht on 10: 10 päringut/minutis ja 10 000 tokenit/minutis
+- Käivitage näited ükshaaval ja oodake enne uuesti proovimist teenuse korduskatsete intervall
+- See lihtne näide keelab SDK automaatsed korduskatsed, seega kuvatakse nurjunud päringu viga otse
+</details>
+
+<details>
+<summary><strong>VS Code: keskkonnamuutujaid ei laadita</strong></summary>
+
+- Veenduge, et teie `.env` fail asuks projekti juurkataloogis (samal tasemel kui `pom.xml`)
 - Proovige käivitada `mvn spring-boot:run` VS Code'i integreeritud terminalis
-- Kontrollige, et VS Code Java laiendus on õigesti paigaldatud
+- Kontrollige, kas VS Code'i Java laiendus on õigesti installitud
 </details>
 
 ### Silumisrežiim
 
-Põhjaliku logimise lubamiseks kommenteerige read `application.yml` failis:
+Üksikasjaliku logimise lubamiseks eemaldage failis need read kommentaaridest [application.yml](../../../../../02-SetupDevEnvironment/examples/basic-chat-azure/src/main/resources/application.yml):
 
 ```yaml
 logging:
   level:
-    org.springframework.ai: DEBUG
-    com.azure: DEBUG
+    "[org.springframework.ai]": DEBUG
+    "[com.azure]": DEBUG
 ```
 
 ## Järgmised sammud
 
-**Seadistus on lõpetatud!** Jätkake oma õppeteekonda:
+**Seadistamine on lõpetatud!** Jätkake õpiteekonda:
 
-[3. peatükk: Tuumik generatiivse tehisintellekti tehnikad](../../../03-CoreGenerativeAITechniques/README.md)
+[3. peatükk: generatiivse tehisintellekti põhitehnikad](../../../03-CoreGenerativeAITechniques/README.md)
 
-## Võimalused
+## Ressursid
 
-- [Spring AI Azure OpenAI dokumentatsioon](https://docs.spring.io/spring-ai/reference/api/chat/azure-openai-chat.html)
+- [Spring AI 2 üleminek OpenAI Java SDK-le](https://docs.spring.io/spring-ai/reference/upgrade-notes.html#_openai_java_sdk_transition)
+- [Ametlik OpenAI Java SDK koos Azure OpenAI v1-ga](https://learn.microsoft.com/azure/foundry/openai/supported-languages?pivots=programming-language-java)
 - [Võtmeta autentimine Microsoft Entra ID-ga](https://learn.microsoft.com/azure/ai-foundry/foundry-models/how-to/configure-entra-id)
 - [Azure AI Foundry portaal](https://ai.azure.com/)
 - [Azure AI Foundry dokumentatsioon](https://learn.microsoft.com/azure/ai-foundry/)

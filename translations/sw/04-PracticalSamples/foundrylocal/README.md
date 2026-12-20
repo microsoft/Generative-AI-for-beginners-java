@@ -1,354 +1,230 @@
-# Foundry Local Spring Boot Mafunzo
+# Mafunzo ya Foundry Local Spring Boot
 
-## Yaliyomo
+Endesha modeli ndogo ya lugha kwenye mashine yako na uite endpoint yake
+ya REST inayooana na OpenAI kutoka kwenye programu ya Java ya koni. Hakuna uwekaji kwenye Azure, kuingia kwenye Azure,
+ufunguo wa API ya wingu, au inference ya wingu inayotumika. **GPT-5.6 Luna inapatikana kwenye Azure pekee; usiisanidi
+kama modeli ya Foundry Local.**
 
-- [Mahitaji ya Awali](#mahitaji-ya-awali)
-- [Muhtasari wa Mradi](#muhtasari-wa-mradi)
-- [Kuelewa Msimbo](#kuelewa-msimbo)
-  - [1. Usanidi wa Programu (application.properties)](#1-usanidi-wa-programu-applicationproperties)
-  - [2. Darasa Kuu la Programu (Application.java)](#2-darasa-kuu-la-programu-applicationjava)
-  - [3. Tabaka la Huduma za AI (FoundryLocalService.java)](#3-tabaka-la-huduma-za-ai-foundrylocalservicejava)
-  - [4. Mategemeo ya Mradi (pom.xml)](#4-mategemeo-ya-mradi-pomxml)
-- [Jinsi Yote Hufanya Kazi Pamoja](#jinsi-yote-hufanya-kazi-pamoja)
-- [Kuweka Foundry Local](#kuweka-foundry-local)
-- [Kukimbia Programu](#kukimbia-programu)
-- [Matokeo Yanayotarajiwa](#matokeo-yanayotarajiwa)
-- [Hatua Zifuatazo](#hatua-zifuatazo)
-- [Matatizo na Suluhisho](#matatizo-na-suluhisho)
+## Matoleo na mahitaji ya awali
 
+| Kipengele | Toleo |
+| --- | --- |
+| Java | 21 au la baadaye |
+| Maven | 3.6.3 au la baadaye |
+| Spring Boot | 4.1.1 |
+| OpenAI Java SDK | 4.63.1 |
+| Foundry Local SDK (seva ya REST ya ndani) | 2.0.1 |
+| Node.js (seva ya REST ya ndani) | 20 au la baadaye |
+| Foundry Local CLI (hiari, toleo tofauti) | 0.10.3 ya onyesho la awali |
 
-## Mahitaji ya Awali
+Spring Boot hudhibiti matoleo ya Spring Framework, Jackson, JUnit, na programu-jalizi ya Maven.
+Mfano huu hutumia OpenAI Java SDK moja kwa moja, si Spring AI. Sifa ya zamani isiyotumika ya
+hatua muhimu ya Spring AI na hazina yake vimeondolewa.
 
-Kabla ya kuanza mafunzo haya, hakikisha una:
+Modeli ya kuanzia inayopendekezwa ni **Qwen 2.5 0.5B**, lahaja ya CPU
+`qwen2.5-0.5b-instruct-generic-cpu:4` (takriban MB 822 kwenye katalogi).
+Huepusha hitaji la watoa huduma wa utekelezaji wa GPU. Modeli nyingine ndogo zinazotumika na zilizo katika akiba
+zinaweza kuchaguliwa waziwazi. Usakinishaji wa modeli na runtime unahitaji ufikiaji wa mtandao;
+maelekezo na inference hubaki kwenye mashine ya ndani. Foundry Local bado inaweza kutoa
+uchunguzi mdogo wa runtime hata telemetry isiyo muhimu ikiwa imezimwa.
 
-- **Java 21 au zaidi** imewekwa kwenye mfumo wako
-- **Maven 3.6+** kwa kujenga mradi
-- **Foundry Local** imewekwa na inaendesha
+Tekeleza amri zifuatazo kutoka kwenye saraka hii ya mfano.
 
-### **Sakinisha Foundry Local:**
+## Jenga na ujaribu Java
 
-> **Kumbuka:** CLI ya Foundry Local inapatikana tu kwa **Windows** na **macOS**. Linux inasaidiwa kupitia [Foundry Local SDKs](https://github.com/microsoft/Foundry-Local) (Python, JavaScript, C#, Rust).
-
-```bash
-# Windows
-winget install Microsoft.FoundryLocal
-
-# macOS
-brew tap microsoft/foundrylocal
-brew install foundrylocal
+```powershell
+mvn clean verify
 ```
 
-Thibitisha usakinishaji:
-```bash
+Majaribio ya mkataba wa HTTP huanzisha seva ya muda ya loopback na kujaribu
+OpenAI Java SDK halisi. Hufunika usimbaji wa maombi, ugunduzi wa modeli, uteuzi wa modeli
+wazi, orodha za modeli zenye utata au zilizoharibika, hitilafu za HTTP, majibu tupu,
+URL za ndani pekee, na uenezi wa hitilafu za mstari wa amri. Hayahitaji modeli au
+ufikiaji wa mtandao zaidi ya usakinishaji wa utegemezi wa Maven. Jaribio la moja kwa moja ni la hiari.
+
+## Anzisha modeli ya ndani
+
+### Inapendekezwa: seva ya SDK iliyofungwa kwa toleo
+
+Hakuna SDK asilia ya Java ya Foundry Local. Kisaidizi kidogo cha Node.js huendesha
+seva ya REST ya SDK rasmi; programu na ombi la mazungumzo hubaki kwenye Java.
+
+Sakinisha vitegemezi vya runtime vilivyofungwa kwa matoleo haya:
+
+```powershell
+npm ci
+```
+
+Ikiwa Windows x64 haiwezi kufikia NuGet wakati usakinishaji asilia wa SDK unapoendelea, tumia
+mbinu mbadala iliyotolewa. Hupakua kumbukumbu rasmi ya runtime inayolingana kutoka GitHub, hukagua
+muhtasari wa SHA-256 wa toleo, na kuweka DLL zake kando ya programu-jalizi asilia. Hai
+zimi uthibitishaji wa TLS, hitaji ruhusa za juu, wala kurekebisha msimbo chanzo wa SDK.
+
+```powershell
+npm ci --ignore-scripts
+pwsh -File ./scripts/install-foundry-runtime.ps1
+```
+
+Orodhesha modeli ambazo tayari zimehifadhiwa kwenye akiba ya mashine hii:
+
+```powershell
+npm run start:foundry -- --list
+```
+
+Unapoiendesha kwa mara ya kwanza, ruhusu waziwazi upakuaji wa modeli ndogo ya CPU:
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --download --port 5273
+```
+
+Katika uendeshaji unaofuata, acha `--download` ili kuhitaji modeli iliyo kwenye akiba:
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --port 5273
+```
+
+Kisaidizi hupendelea modeli inayolingana iliyo kwenye akiba, hukubali jina mbadala au kitambulisho halisi cha lahaja,
+na hukataa modeli isiyopatikana isipokuwa `--download` imetolewa. Husajili mtoa huduma wa utekelezaji wa
+modeli iliyochaguliwa pekee, inapohitajika. Lahaja za GPU zilizo kwenye akiba bado zinaweza
+kuhitaji vifurushi na viendeshi vinavyooana vya mtoa huduma wa utekelezaji.
+
+Ikiwa porti ya 5273 inatumika, pitisha `--port 0` kwa porti inayopatikana. Kisaidizi huchapisha
+`FOUNDRY_LOCAL_BASE_URL`, kitambulisho halisi cha `FOUNDRY_LOCAL_MODEL` na PID yake kinapokuwa tayari.
+Tumia endpoint iliyochapishwa kwenye Java. Acha terminali hii wazi unapotekeleza Java;
+**Ctrl+C** husimamisha seva ya REST na kuachilia modeli.
+
+Akiba chaguomsingi ni `~/.foundry/cache/models`. Weka `FOUNDRY_LOCAL_CACHE_DIR` ili kutumia akiba tofauti iliyopo.
+Kumbukumbu na hali ya kisaidizi huhifadhiwa kwenye saraka ya mfano huu. Simamisha kisaidizi kabla ya kutekeleza
+`target/foundry-local` unapoendesha `mvn clean`.
+
+### Hiari: Foundry Local CLI
+
+CLI na SDK zina matoleo huru: CLI **0.10.3** hujumuisha SDK **1.2.4**;
+kisaidizi kilicho hapo juu hutumia SDK **2.0.1**. Kusakinisha CLI ya hivi karibuni hakusakinishi
+SDK ya lugha ya hivi karibuni. Tazama [maelezo ya toleo la CLI](https://github.com/microsoft/Foundry-Local/releases/tag/cli-preview-0.10.3).
+
+Kwenye Windows, tumia amri ya usakinishaji ya mtumiaji binafsi ikiwa CLI haipo:
+
+```powershell
+winget install --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+```
+
+Au boresha usakinishaji uliopo:
+
+```powershell
+winget upgrade --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
 foundry --version
 ```
 
-## Muhtasari wa Mradi
+CLI 0.10.x hubadilisha amri za zamani `foundry service` kwa `foundry server`:
 
-Mradi huu una vipengele vinne vikuu:
-
-1. **Application.java** - Sehemu kuu ya kwanza ya programu ya Spring Boot
-2. **FoundryLocalService.java** - Tabaka la huduma linaloshughulikia mawasiliano ya AI
-3. **application.properties** - Usanidi wa muunganisho wa Foundry Local
-4. **pom.xml** - Mategemeo ya Maven na usanidi wa mradi
-
-## Kuelewa Msimbo
-
-### 1. Usanidi wa Programu (application.properties)
-
-**Faili:** `src/main/resources/application.properties`
-
-```properties
-foundry.local.base-url=http://localhost:5273/v1
-# foundry.local.model is auto-detected from Foundry Local. Set it here to override:
-# foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
+```powershell
+foundry server start --port 5273
+foundry cache list
+foundry model load qwen2.5-0.5b-instruct-generic-cpu:4
+foundry server status --output json
 ```
 
-**Hii hufanya nini:**
-- **base-url**: Inaelezea mahali Foundry Local inaendesha, ikiwa ni pamoja na njia ya `/v1` kwa muunganisho wa OpenAI API. Mlangoni pa default ni `5273`. Ikiwa mlangoni ni tofauti, angalia kwa `foundry service status`.
-- **model** (hiari): Inataja jina la modeli ya AI kutumia kwa uzalishaji wa maandishi. **Kwa kawaida, programu hutambua modeli kiotomatiki** kwa kuulizia Foundry Local `/v1/models` wakati wa kuanzisha, hivyo huwezi kuhitaji kuibainisha. Unaweza bado kuibainisha wazi kama unahitaji kuzima utambuzi wa kiotomatiki.
+`model load` inahitaji modeli iliyopakuliwa tayari. Angalia `foundry model --help` kwa
+amri za kupakua. Tumia endpoint halisi iliyo kwenye matokeo ya hali; CLI vinginevyo
+hutumia porti iliyotolewa kiotomatiki. Usianzishe CLI na kisaidizi cha SDK
+kwenye porti ileile. Ukimaliza:
 
-**Dhana muhimu:** Spring Boot hupakia mali hizi kiotomatiki na kuzifanya zipatikane kwa programu yako kwa kutumia alama `@Value`.
-
-### 2. Darasa Kuu la Programu (Application.java)
-
-**Faili:** `src/main/java/com/example/Application.java`
-
-```java
-@SpringBootApplication
-public class Application {
-    public static void main(String[] args) {
-        SpringApplication app = new SpringApplication(Application.class);
-        app.setWebApplicationType(WebApplicationType.NONE);  // Hakuna seva ya wavuti inahitajika
-        app.run(args);
-    }
+```powershell
+foundry server stop
 ```
 
-**Hii hufanya nini:**
-- `@SpringBootApplication` huwezesha usanidi wa Spring Boot kiotomatiki
-- `WebApplicationType.NONE` huonyesha Spring hii ni programu ya mstari wa amri, si seva ya wavuti
-- Njia kuu huanzisha programu ya Spring
+## Endesha programu ya Java
 
-**Mwendeshaji wa Demo:**
-```java
-@Bean
-public CommandLineRunner foundryLocalRunner(FoundryLocalService foundryLocalService) {
-    return args -> {
-        System.out.println("=== Foundry Local Demo ===");
-        System.out.println("Calling Foundry Local service...");
-        
-        String testMessage = "Hello! Can you tell me what you are and what model you're running?";
-        System.out.println("Sending message: " + testMessage);
-        
-        String response = foundryLocalService.chat(testMessage);
-        System.out.println("Response from Foundry Local:");
-        System.out.println(response);
-        System.out.println("=========================");
-    };
-}
-```
+Kwenye terminali ya pili, weka endpoint na kitambulisho halisi cha modeli vilivyochapishwa na seva yako:
 
-**Hii hufanya nini:**
-- `@Bean` huunda sehemu inayosimamiwa na Spring
-- `CommandLineRunner` huendesha msimbo baada ya Spring Boot kuanza
-- `foundryLocalService` huingizwa kiotomatiki na Spring (udoaji wa utegemezi)
-- Hutuma ujumbe wa jaribio kwa AI na kuonyesha jibu
-
-### 3. Tabaka la Huduma za AI (FoundryLocalService.java)
-
-**Faili:** `src/main/java/com/example/FoundryLocalService.java`
-
-#### Uingizaji Usanidi:
-```java
-@Service
-public class FoundryLocalService {
-    
-    @Value("${foundry.local.base-url:http://localhost:5273/v1}")
-    private String baseUrl;
-    
-    @Value("${foundry.local.model:}")
-    private String model;    // Inatambuliwa kiotomatiki ikiwa tupu
-```
-
-**Hii hufanya nini:**
-- `@Service` huambia Spring kuwa darasa hili linatoa mantiki ya biashara
-- `@Value` huingiza thamani za usanidi kutoka application.properties
-- Modeli huanzishwa kuwa tupu, ambayo husababisha **utambuzi wa kiotomatiki** kutoka Foundry Local wakati wa kuanzisha. Hii ina maana programu hufanya kazi na modeli yoyote iliyo kwenye Foundry Local bila usanidi wa mkono.
-
-#### Uanzishaji wa Mteja:
-```java
-@PostConstruct
-public void init() {
-    // Kugundua moja kwa moja modeli kutoka Foundry Local ikiwa haijasanidiwa wazi
-    if (model == null || model.isBlank()) {
-        model = detectModel();
-    }
-
-    this.openAIClient = OpenAIOkHttpClient.builder()
-            .baseUrl(baseUrl)                // URL ya Msingi tayari inajumuisha /v1 kutoka kwa usanidi
-            .apiKey("not-needed")            // Seva ya ndani haihitaji ufunguo halali wa API
-            .build();
-}
-```
-
-**Hii hufanya nini:**
-- `@PostConstruct` huendesha njia hii baada ya Spring kuunda huduma
-- Ikiwa hakuna modeli iliyosanidiwa, inauliza kwa Foundry Local `/v1/models` na kuchagua modeli ya kwanza iliyopakiwa
-- Huunda mteja wa OpenAI unaoelekeza kwa toleo lako la Foundry Local
-- URL msingi kutoka `application.properties` tayari ina `/v1` kwa muunganisho wa API wa OpenAI
-- Funguo ya API imewekwa kuwa "not-needed" kwa sababu maendeleo ya ndani hayahitaji uthibitisho
-
-#### Njia ya Chat:
-```java
-public String chat(String message) {
-    try {
-        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
-                .model(model)                    // Ni mfano gani wa AI wa kutumia
-                .addUserMessage(message)         // Swali/lalisha lako
-                .maxCompletionTokens(150)        // Weka kikomo kwa urefu wa jibu
-                .temperature(0.7)                // Dhibiti ubunifu (0.0-1.0)
-                .build();
-        
-        ChatCompletion chatCompletion = openAIClient.chat().completions().create(params);
-        
-        // Chukua jibu la AI kutoka kwa matokeo ya API
-        if (chatCompletion.choices() != null && !chatCompletion.choices().isEmpty()) {
-            return chatCompletion.choices().get(0).message().content().orElse("No response found");
-        }
-        
-        return "No response content found";
-    } catch (Exception e) {
-        throw new RuntimeException("Error calling chat completion: " + e.getMessage(), e);
-    }
-}
-```
-
-**Hii hufanya nini:**
-- **ChatCompletionCreateParams**: Husanidi ombi la AI
-  - `model`: Inaeleza modeli ya AI kutumia (inapaswa kulingana na kitambulisho halisi kutoka `foundry model list`)
-  - `addUserMessage`: Inongeza ujumbe wako kwenye mazungumzo
-  - `maxCompletionTokens`: Huongeza kikomo cha urefu wa jibu (kuokoa rasilimali)
-  - `temperature`: Hudhibiti kutabirika (0.0 = thabiti, 1.0 = ubunifu)
-- **API Call**: Hutuma ombi kwa Foundry Local
-- **Udhibiti wa Majibu**: Huchukua kwa usalama jibu la maandishi la AI
-- **Udhibiti wa Makosa**: Huizungusha mitisho na ujumbe wa kusaidia
-
-### 4. Mategemeo ya Mradi (pom.xml)
-
-**Mategemeo Muhimu:**
-
-```xml
-<!-- Spring Boot - Application framework -->
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter</artifactId>
-    <version>${spring-boot.version}</version>
-</dependency>
-
-<!-- OpenAI Java SDK - For AI API calls -->
-<dependency>
-    <groupId>com.openai</groupId>
-    <artifactId>openai-java</artifactId>
-    <version>2.12.0</version>
-</dependency>
-
-<!-- Jackson - JSON processing -->
-<dependency>
-    <groupId>com.fasterxml.jackson.core</groupId>
-    <artifactId>jackson-databind</artifactId>
-    <version>2.17.0</version>
-</dependency>
-```
-
-**Hii hufanya nini:**
-- **spring-boot-starter**: Hutolewa kazi kuu za Spring Boot
-- **openai-java**: SDK rasmi ya OpenAI kwa Java kwa mawasiliano ya API
-- **jackson-databind**: Hushughulikia serialization/deserialization ya JSON kwa simu za API
-
-## Jinsi Yote Hufanya Kazi Pamoja
-
-Hapa ni mtiririko kamili unapokimbia programu:
-
-1. **Kuanzisha**: Spring Boot huanza na kusoma `application.properties`
-2. **Uundaji wa Huduma**: Spring huunda `FoundryLocalService` na kuingiza thamani za usanidi
-3. **Utambuzi wa Modeli**: Ikiwa hakuna modeli isiyosanidiwa, huduma huuliza `/v1/models` ya Foundry Local na kutumia modeli ya kwanza iliyo na upakiaji kiotomatiki
-4. **Kuanzisha Mteja**: `@PostConstruct` huanzisha mteja wa OpenAI kuunganishwa na Foundry Local
-5. **Uendeshaji wa Demo**: `CommandLineRunner` hutekelezwa baada ya kuanzisha
-6. **Simu ya AI**: Demo huita `foundryLocalService.chat()` na ujumbe wa jaribio
-7. **Ombi la API**: Huduma hujenga na kutuma ombi linaloungwa mkono na OpenAI kwa Foundry Local
-8. **Ushughulikiaji wa Majibu**: Huduma huchukua na kurudisha jibu la AI
-9. **Kuonyesha**: Programu inapiga chapisho jibu na kutoka
-
-## Kuweka Foundry Local
-
-1. **Sakinisha Foundry Local** kwa kutumia maelekezo katika sehemu ya [Mahitaji ya Awali](#mahitaji-ya-awali).
-
-2. **Anzisha huduma** (ikiwa haijaanza tayari):
-   ```bash
-   foundry service start
-   ```
-
-3. **Angalia hali ya huduma** kuhakikisha inaendesha na kumbuka mlangoni:
-   ```bash
-   foundry service status
-   ```
-
-4. **Pakua na endesha modeli** (huipakua mara ya kwanza, huhifadhi kwa mara za baadaye):
-   ```bash
-   foundry model run phi-4-mini
-   ```
-   Hii huanzisha kikao cha mazungumzo cha kuingiliana. Unaweza kutoka kwa `Ctrl+C`. Modeli huendelea kuwa imepakiwa katika huduma.
-
-   > **Vidokezo:** Endesha `foundry model list` kuona modeli zote zinazopatikana. Badilisha `phi-4-mini` na jina lolote la kauli kutoka kwenye orodha (mfano, `qwen2.5-0.5b` kwa modeli ndogo/haraka).
-
-5. **Thibitisha modeli imepakiwa:**
-   ```bash
-   foundry service ps
-   ```
-
-6. **Sasisha `application.properties`** ikiwa inahitajika:
-   - `base-url` ya default (`http://localhost:5273/v1`) inalingana na mlangoni wa default wa CLI. Badilisha tu kama `foundry service status` inaonyesha mlangoni tofauti.
-   - Modeli hutambuliwa **kiotomatiki** wakati wa kuanzisha — hakuna usanidi wa mkono unahitajika.
-
-   ```properties
-   foundry.local.base-url=http://localhost:5273/v1
-   # Model is auto-detected. Uncomment below to override:
-   # foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
-   ```
-
-## Kukimbia Programu
-
-### Hatua ya 1: Hakikisha modeli imepakiwa ndani ya Foundry Local
-```bash
-foundry service ps
-```
-Ikiwa hakuna modeli zilizoonyeshwa, pakua moja:
-```bash
-foundry model run phi-4-mini
-```
-
-### Hatua ya 2: Tengeneza na Kukimbia Programu
-Katika terminal tofauti:
-```bash
-cd 04-PracticalSamples/foundrylocal
+```powershell
+$env:FOUNDRY_LOCAL_BASE_URL = "http://127.0.0.1:5273/v1"
+$env:FOUNDRY_LOCAL_MODEL = "qwen2.5-0.5b-instruct-generic-cpu:4"
 mvn spring-boot:run
 ```
 
-Au tengeneza na kimbia kama JAR:
-```bash
-mvn clean package
+Au endesha programu iliyofungashwa:
+
+```powershell
 java -jar target/foundry-local-spring-boot-0.0.1-SNAPSHOT.jar
 ```
 
-## Matokeo Yanayotarajiwa
+Njia pekee ya kuingilia Java ni `com.example.Application`. Huchapisha
+endpoint iliyochaguliwa, kitambulisho halisi cha modeli, kidokezo, na jibu lililozalishwa, kisha hufunga muktadha wa Spring
+na kiteja cha HTTP. Inference ikishindwa au maandishi ya jibu yakikosekana, programu hutoa
+hali ya hitilafu badala ya jibu la kujifanya kuwa limefaulu.
 
+### Usanidi
+
+| Kigezo cha mazingira | Chaguomsingi | Madhumuni |
+| --- | --- | --- |
+| `FOUNDRY_LOCAL_BASE_URL` | `http://127.0.0.1:5273/v1` | Endpoint ya HTTP ya loopback, ikijumuisha `/v1` |
+| `FOUNDRY_LOCAL_MODEL` | Tupu | Kitambulisho halisi cha modeli; vinginevyo chagua modeli pekee iliyotangazwa |
+| `FOUNDRY_LOCAL_PROMPT` | Swali la sentensi moja kuhusu modeli za ndani | Kidokezo kinachotumwa na kiendeshi cha koni |
+
+Hoja zinazolingana za Spring ni `--foundry.local.base-url=...`,
+`--foundry.local.model=...`, na `--foundry.local.prompt=...`.
+Ni endpoint za HTTP za loopback pekee zinazokubaliwa. Endpoint za mbali za/wingu, vitambulisho vilivyopachikwa,
+vigezo vya hoja za URL, na njia zisizo na `/v1` hukatazwa.
+
+Mpangilio tupu wa modeli hufanya kazi tu ikiwa `/v1/models` inatangaza modeli moja haswa.
+Modeli iliyotangazwa haimaanishi lazima iwe imepakuliwa. Ikiwa modeli nyingi zimetangazwa,
+weka kitambulisho halisi cha modeli iliyopakiwa badala ya kutegemea mpangilio wa katalogi.
+
+Maombi hutumia `temperature=0`, kikomo cha matokeo cha tokeni 150, muda wa kusubiri wa sekunde 120, na
+hakuna majaribio ya kiotomatiki tena. Sehemu ya ombi ya `max_tokens` imekusudiwa: inatumika
+katika mkataba wa REST wa Foundry Local, ingawa OpenAI Java imeacha kupendekeza
+sehemu hiyo kwa modeli mpya zaidi za wingu. Utambulisho wa modeli hutokana na usanidi au
+ugunduzi, wala si madai ya modeli kuhusu yenyewe.
+
+## Uthibitishaji wa moja kwa moja
+
+Seva ya ndani ikiwa inaendesha, endesha majaribio yote pamoja na jaribio la moja kwa moja la hiari.
+Badilisha porti ya endpoint iwe thamani iliyochapishwa na seva yako. Weka sifa za Maven zilizo na nukta
+ndani ya alama za kunukuu kwenye PowerShell:
+
+```powershell
+mvn "-Dfoundry.local.live=true" "-Dfoundry.local.base-url=http://127.0.0.1:5273/v1" "-Dfoundry.local.model=qwen2.5-0.5b-instruct-generic-cpu:4" verify
 ```
-=== Foundry Local Demo ===
-Calling Foundry Local service...
-Sending message: Hello! Can you tell me what you are and what model you're running?
-Response from Foundry Local:
-Hello! I'm Phi, an AI developed by Microsoft. I can assist with a wide variety of 
-tasks including answering questions, helping with analysis, creative writing, coding, 
-and general conversation. How can I help you today?
-=========================
-```
 
-## Hatua Zifuatazo
+Jaribio la moja kwa moja huita `Application.main`, hutoa ukweli "Mji mkuu wa
+Ufaransa ni Paris," huuliza kuhusu jiji hilo, na kuthibitisha kwamba maandishi halisi yaliyotolewa ni
+`Paris`. Hukagua matokeo ya maana, si hali ya HTTP iliyofaulu tu.
 
-Kwa mifano zaidi, ona [Sura 04: Mifano halisi](../README.md)
+Huu ni ukaguzi wa muunganisho, si kipimo cha usahihi. Wakati wa uthibitishaji, modeli hii ya
+0.5B ilijibu kidokezo tofauti cha "2 + 2" kwa `3` kupitia Java na REST
+ya moja kwa moja. Usiitegemee kwa hesabu au usahihi wa ukweli bila
+uthibitishaji huru; tumia zana bainifu kwa mahesabu.
 
-## Matatizo na Suluhisho
+## Utatuzi wa matatizo
 
-### Masuala ya Kawaida
+| Dalili | Kagua |
+| --- | --- |
+| Muunganisho umekataliwa | Subiri ujumbe wa kuwa tayari; tumia porti iliyochapishwa na njia ya `/v1` . |
+| Modeli nyingi zimetangazwa | Weka `FOUNDRY_LOCAL_MODEL` kuwa kitambulisho halisi cha modeli iliyopakiwa. |
+| Modeli haipo | Tumia `--list`, au ruhusu upakuaji waziwazi kwa kutumia `--download`. |
+| Mtoa huduma wa GPU unashindwa au kukwama | Tumia modeli ndogo ya CPU. Modeli ya GPU iliyo kwenye akiba bado inahitaji mtoa huduma wake. |
+| CLI bado ni `initializing` | Soma `foundry server logs --lines 80`; simamisha daemon na utumie kisaidizi cha SDK. |
+| TLS ya NuGet/imeshindwa kupakua | Rekebisha ufikiaji wa mtandao au tumia mbinu mbadala iliyothibitishwa ya Windows x64 iliyo hapo juu. Usizime TLS. |
+| Porti inatumika | Tumia `--port 0` na usanidi Java kwa endpoint iliyochapishwa. |
+| Hakuna chaguo au maandishi tupu | Programu hushindwa kimakusudi; kagua kumbukumbu za modeli na runtime. |
 
-**"Connection refused" au "Service unavailable"**
-- Angalia huduma: `foundry service status`
-- Anzisha tena kama inahitajika: `foundry service restart`
-- Hakikisha mlangoni katika `application.properties` unalingana na toleo la `foundry service status`
-- Hakikisha URL ina mwisho wa `/v1`: `http://localhost:5273/v1`
+## Msimbo chanzo na marejeleo
 
-**"Hakuna modeli iliyopatikana" wakati wa kuanzisha**
-- Programu hutambua modeli kiotomatiki. Hakikisha angalau modeli moja imepakiwa: `foundry service ps`
-- Ikiwa hakuna modeli zinazopakiwa: `foundry model run phi-4-mini`
-- Ikiwa umebadilisha jina la modeli katika `application.properties`, hakikisha linakubaliana na `foundry model list`
-
-**Makosa ya "400 Bad Request"**
-- Hakikisha base URL ina `/v1`: `http://localhost:5273/v1`
-- Hakikisha unatumia `maxCompletionTokens()` katika msimbo wako (sio `maxTokens()` iliyopotoka)
-
-**Makosa ya mkusanyiko ya Maven**
-- Hakikisha Java 21 au zaidi: `java -version`
-- Safisha na jenga upya: `mvn clean compile`
-- Hakikisha una muunganisho wa intaneti kwa kupakua mategemeo
-
-**Matatizo ya muunganisho wa huduma**
-- Ikiwa unaona `Request to local service failed`, endesha: `foundry service restart`
-- Angalia modeli zilizoanza: `foundry service ps`
-- Angalia kumbukumbu za huduma: `foundry service diag`
+- [Application.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/Application.java): kiendeshi cha Spring Boot cha mara moja.
+- [FoundryLocalService.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/FoundryLocalService.java): ugunduzi wenye aina maalum na ukamilishaji wa mazungumzo wa ndani.
+- [FoundryLocalServiceTest.java](../../../../04-PracticalSamples/foundrylocal/src/test/java/com/example/FoundryLocalServiceTest.java): majaribio ya mkataba wa HTTP, kiendeshi, na ya moja kwa moja.
+- [start-foundry.mjs](../../../../04-PracticalSamples/foundrylocal/scripts/start-foundry.mjs): seva ya REST ya SDK rasmi yenye uteuzi wa modeli zilizo kwenye akiba na usafishaji.
+- [install-foundry-runtime.ps1](../../../../04-PracticalSamples/foundrylocal/scripts/install-foundry-runtime.ps1): mbinu mbadala iliyothibitishwa ya runtime asilia ya Windows x64.
+- [application.properties](../../../../04-PracticalSamples/foundrylocal/src/main/resources/application.properties), [pom.xml](../../../../04-PracticalSamples/foundrylocal/pom.xml), na [package.json](../../../../04-PracticalSamples/foundrylocal/package.json): usanidi na vitegemezi.
+- [Muunganisho wa REST wa Foundry Local](https://learn.microsoft.com/azure/foundry-local/how-to/how-to-integrate-with-inference-sdks).
+- [Toleo la Foundry Local 2.0.1 na maelezo ya uhamishaji](https://github.com/microsoft/Foundry-Local/releases/tag/v2.0.1).
+- [Sura ya 04: Mifano ya vitendo](../README.md).
 
 ---
 
 <!-- CO-OP TRANSLATOR DISCLAIMER START -->
-**Kielelezo cha Hukumu**:  
-Hati hii imetafsiriwa kwa kutumia huduma ya kutafsiri kwa AI [Co-op Translator](https://github.com/Azure/co-op-translator). Ingawa tunajitahidi kwa usahihi, tafadhali fahamu kwamba tafsiri za moja kwa moja zinaweza kuwa na makosa au upungufu wa usahihi. Hati ya asili katika lugha yake ya asili inapaswa kuchukuliwa kama chanzo cha mamlaka. Kwa taarifa nyeti, tafsiri ya kitaalamu inayofanywa na binadamu inashauriwa. Hatupati dhamana yoyote kwa kutoelewana au tafsiri zinazotokana na matumizi ya tafsiri hii.
+**Kionyozo**:
+Hati hii imetafsiriwa kwa kutumia huduma ya tafsiri ya AI [Co-op Translator](https://github.com/Azure/co-op-translator). Ingawa tunajitahidi kupata usahihi, tafadhali fahamu kwamba tafsiri za kiotomatiki zinaweza kuwa na makosa au upungufu wa usahihi. Hati ya asili katika lugha yake halisi inapaswa kuchukuliwa kama chanzo cha mamlaka. Kwa taarifa muhimu, tafsiri ya kitaalamu inayofanywa na binadamu inapendekezwa. Hatutojibu kwa kuelewa vibaya au tafsiri potofu zinazotokea kutokana na matumizi ya tafsiri hii.
 <!-- CO-OP TRANSLATOR DISCLAIMER END -->

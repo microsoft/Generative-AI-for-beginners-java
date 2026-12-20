@@ -1,354 +1,230 @@
-# Foundry Local vadnica za Spring Boot
+# Vadnica za Foundry Local in Spring Boot
 
-## Kazalo
+Zaženite majhen jezikovni model v svojem računalniku in pokličite njegovo
+končno točko REST, združljivo z OpenAI, iz konzolne aplikacije Java. Ne uporabljamo uvedbe v Azure, prijave v Azure,
+ključa API-ja v oblaku ali sklepanja v oblaku. **GPT-5.6 Luna je na voljo samo v Azure;
+ne konfigurirajte ga kot model Foundry Local.**
 
-- [Pogoji](#pogoji)
-- [Pregled projekta](#pregled-projekta)
-- [Razumevanje kode](#razumevanje-kode)
-  - [1. Konfiguracija aplikacije (application.properties)](#1-konfiguracija-aplikacije-applicationproperties)
-  - [2. Glavna aplikacijska razredna datoteka (Application.java)](#2-glavna-aplikacijska-razredna-datoteka-applicationjava)
-  - [3. Plastična storitev AI (FoundryLocalService.java)](#3-plastična-storitev-ai-foundrylocalservicejava)
-  - [4. Odvisnosti projekta (pom.xml)](#4-odvisnosti-projekta-pomxml)
-- [Kako vse skupaj deluje](#kako-vse-skupaj-deluje)
-- [Namestitev Foundry Local](#namestitev-foundry-local-1)
-- [Zagon aplikacije](#zagon-aplikacije)
-- [Pričakovani rezultat](#pričakovani-rezultat)
-- [Naslednji koraki](#naslednji-koraki)
-- [Reševanje težav](#reševanje-težav)
+## Različice in predpogoji
 
+| Komponenta | Različica |
+| --- | --- |
+| Java | 21 ali novejša |
+| Maven | 3.6.3 ali novejša |
+| Spring Boot | 4.1.1 |
+| OpenAI Java SDK | 4.63.1 |
+| Foundry Local SDK (lokalni strežnik REST) | 2.0.1 |
+| Node.js (lokalni strežnik REST) | 20 ali novejša |
+| Foundry Local CLI (izbirna, ločena izdaja) | 0.10.3, predogledna izdaja |
 
-## Pogoji
+Spring Boot upravlja različice Spring Framework, Jackson, JUnit in vtičnikov Maven.
+Ta primer neposredno uporablja OpenAI Java SDK, ne pa Spring AI. Odstranjena sta bila
+neuporabljena lastnost mejnika Spring AI in repozitorij.
 
-Pred začetkom te vadnice poskrbite, da imate:
+Priporočeni začetni model je **Qwen 2.5 0.5B**, različica za CPE
+`qwen2.5-0.5b-instruct-generic-cpu:4` (približno 822 MB v katalogu).
+Za njegovo izvajanje niso potrebni ponudniki izvajanja za GPE. Izrecno lahko izberete tudi druge podprte majhne modele, shranjene v predpomnilniku.
+Namestitev modela in izvajalnega okolja zahteva omrežno povezavo;
+pozivi in sklepanje ostanejo lokalni. Foundry Local lahko kljub onemogočeni nepotrebni telemetriji
+še vedno izpisuje minimalne diagnostične podatke izvajalnega okolja.
 
-- **Java 21 ali novejši** nameščen na vašem sistemu
-- **Maven 3.6+** za gradnjo projekta
-- **Foundry Local** nameščen in zagnan
+Naslednje ukaze zaženite iz imenika tega vzorca.
 
-### **Namestitev Foundry Local:**
+## Gradnja in preizkušanje Jave
 
-> **Opomba:** Foundry Local CLI je na voljo samo za **Windows** in **macOS**. Linux je podprt preko [Foundry Local SDK-jev](https://github.com/microsoft/Foundry-Local) (Python, JavaScript, C#, Rust).
-
-```bash
-# Windows
-winget install Microsoft.FoundryLocal
-
-# macOS
-brew tap microsoft/foundrylocal
-brew install foundrylocal
+```powershell
+mvn clean verify
 ```
 
-Preverite namestitev:
-```bash
+Preizkusi pogodbe HTTP zaženejo začasni strežnik vmesnika loopback in preizkusijo dejanski
+OpenAI Java SDK. Zajemajo serializacijo zahtev, odkrivanje modelov, izrecno izbiro modela,
+dvoumne ali nepravilno oblikovane sezname modelov, napake HTTP, prazne odgovore,
+URL-je, ki omogočajo samo lokalni dostop, in posredovanje napak ukazne vrstice. Ne potrebujejo modela ali
+omrežnega dostopa, razen za namestitev odvisnosti Maven. Preizkus v živo je izbiren.
+
+## Zagon lokalnega modela
+
+### Priporočeno: strežnik SDK z zaklenjeno različico
+
+Za Javo ni izvirnega SDK-ja Foundry Local. Majhen pomočnik Node.js gosti strežnik REST
+uradnega SDK-ja; aplikacija in zahteva za klepet pa ostaneta v Javi.
+
+Namestite odvisnosti izvajalnega okolja z zaklenjenimi različicami:
+
+```powershell
+npm ci
+```
+
+Če Windows x64 med izvirno namestitvijo SDK-ja ne more dostopati do NuGet, uporabite priloženi
+nadomestni postopek. Prenese ustrezen uradni arhiv izvajalnega okolja z GitHub, preveri
+zgoščeno vrednost SHA-256 izdaje in namesti datoteke DLL ob izvirni dodatek. Ne
+onemogoči preverjanja TLS, ne zahteva povišanih dovoljenj in ne spreminja izvorne kode SDK-ja.
+
+```powershell
+npm ci --ignore-scripts
+pwsh -File ./scripts/install-foundry-runtime.ps1
+```
+
+Izpišite modele, ki so že shranjeni v predpomnilniku tega računalnika:
+
+```powershell
+npm run start:foundry -- --list
+```
+
+Ob prvem zagonu izrecno dovolite prenos majhnega modela za CPE:
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --download --port 5273
+```
+
+Pri naslednjih zagonih izpustite `--download` če želite zahtevati predpomnjeni model:
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --port 5273
+```
+
+Pomočnik daje prednost ustreznemu modelu v predpomnilniku, sprejme vzdevek ali natančen ID različice
+in zavrne manjkajoči model, razen če je podan `--download` . Registrira samo ponudnika izvajanja
+izbranega modela, kadar je to potrebno. Različice za GPE v predpomnilniku lahko
+še vedno zahtevajo združljive pakete ponudnika izvajanja in gonilnike.
+
+Če so vrata 5273 zasedena, podajte `--port 0` prosta vrata. Pomočnik ob pripravljenosti izpiše
+`FOUNDRY_LOCAL_BASE_URL`, natančen `FOUNDRY_LOCAL_MODEL` ID in njegov PID.
+V Javi uporabite izpisano končno točko. Med izvajanjem Jave pustite ta terminal odprt;
+**Ctrl+C** ustavi strežnik REST in sprosti model.
+
+Privzeti predpomnilnik je `~/.foundry/cache/models`. Nastavite `FOUNDRY_LOCAL_CACHE_DIR` za uporabo
+drugega obstoječega predpomnilnika. Dnevniki in stanje pomočnika se shranjujejo v
+`target/foundry-local` imeniku tega vzorca. Ustavite pomočnika, preden zaženete `mvn clean`.
+
+### Izbirno: Foundry Local CLI
+
+CLI in SDK imata neodvisni izdaji: CLI **0.10.3** vključuje SDK **1.2.4**;
+zgornji pomočnik pa uporablja SDK **2.0.1**. Z namestitvijo najnovejšega CLI-ja ne namestite
+najnovejšega jezikovnega SDK-ja. Oglejte si [opombe ob izdaji CLI-ja](https://github.com/microsoft/Foundry-Local/releases/tag/cli-preview-0.10.3).
+
+V sistemu Windows uporabite ukaz za namestitev za posameznega uporabnika, če CLI ni nameščen:
+
+```powershell
+winget install --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+```
+
+Ali pa nadgradite obstoječo namestitev:
+
+```powershell
+winget upgrade --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
 foundry --version
 ```
 
-## Pregled projekta
+CLI 0.10.x zamenja stare ukaze `foundry service` z novimi `foundry server`:
 
-Ta projekt vsebuje štiri glavne komponente:
-
-1. **Application.java** - glavni vhodna točka Spring Boot aplikacije
-2. **FoundryLocalService.java** - storitvena plast, ki upravlja komunikacijo z AI
-3. **application.properties** - konfiguracija za povezavo do Foundry Local
-4. **pom.xml** - Maven odvisnosti in konfiguracija projekta
-
-## Razumevanje kode
-
-### 1. Konfiguracija aplikacije (application.properties)
-
-**Datoteka:** `src/main/resources/application.properties`
-
-```properties
-foundry.local.base-url=http://localhost:5273/v1
-# foundry.local.model is auto-detected from Foundry Local. Set it here to override:
-# foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
+```powershell
+foundry server start --port 5273
+foundry cache list
+foundry model load qwen2.5-0.5b-instruct-generic-cpu:4
+foundry server status --output json
 ```
 
-**Kaj to počne:**
-- **base-url**: Določa, kje teče Foundry Local, vključno s potjo `/v1` za združljivost z OpenAI API. Privzeta vrata so `5273`. Če so vrata drugačna, jih preverite z `foundry service status`.
-- **model** (opcijsko): Ime AI modela za generiranje besedila. **Aplikacija privzeto samodejno zazna model** s klicem na Foundry Local `/v1/models` ob zagonu, zato tega ni treba nastavljati. Lahko pa ga nastavite ročno, če želite nadpisati samodejno zaznavanje.
+`model load` zahteva že prenesen model. Za `foundry model --help` ukaze za prenos preverite
+dejansko končno točko v izpisu stanja; CLI sicer privzeto uporabi samodejno dodeljena vrata. CLI-ja in pomočnika SDK ne zaženite
+na istih vratih. Ko končate:
+Ko končate:
 
-**Ključni koncept:** Spring Boot samodejno naloži te lastnosti in jih omogoči v aplikaciji preko `@Value` annotacije.
-
-### 2. Glavna aplikacijska razredna datoteka (Application.java)
-
-**Datoteka:** `src/main/java/com/example/Application.java`
-
-```java
-@SpringBootApplication
-public class Application {
-    public static void main(String[] args) {
-        SpringApplication app = new SpringApplication(Application.class);
-        app.setWebApplicationType(WebApplicationType.NONE);  // Ni potreben spletni strežnik
-        app.run(args);
-    }
+```powershell
+foundry server stop
 ```
 
-**Kaj to počne:**
-- `@SpringBootApplication` omogoči samodejno konfiguracijo Spring Boot
-- `WebApplicationType.NONE` sporoči Springu, da gre za aplikacijo ukazne vrstice, ne spletni strežnik
-- Glavna metoda zažene Spring aplikacijo
+## Zagon aplikacije Java
 
-**Demo izvajalec:**
-```java
-@Bean
-public CommandLineRunner foundryLocalRunner(FoundryLocalService foundryLocalService) {
-    return args -> {
-        System.out.println("=== Foundry Local Demo ===");
-        System.out.println("Calling Foundry Local service...");
-        
-        String testMessage = "Hello! Can you tell me what you are and what model you're running?";
-        System.out.println("Sending message: " + testMessage);
-        
-        String response = foundryLocalService.chat(testMessage);
-        System.out.println("Response from Foundry Local:");
-        System.out.println(response);
-        System.out.println("=========================");
-    };
-}
-```
+V drugem terminalu nastavite končno točko in natančni ID modela, ki ju izpiše strežnik:
 
-**Kaj to počne:**
-- `@Bean` ustvari komponento, ki jo Spring upravlja
-- `CommandLineRunner` izvede kodo po zagonu Spring Boot
-- `foundryLocalService` je samodejno injiciran (odvisnostno vstavljanje)
-- Pošlje testno sporočilo AI in prikaže odgovor
-
-### 3. Plastična storitev AI (FoundryLocalService.java)
-
-**Datoteka:** `src/main/java/com/example/FoundryLocalService.java`
-
-#### Vbrizgavanje konfiguracije:
-```java
-@Service
-public class FoundryLocalService {
-    
-    @Value("${foundry.local.base-url:http://localhost:5273/v1}")
-    private String baseUrl;
-    
-    @Value("${foundry.local.model:}")
-    private String model;    // Samodejno zaznano, če je prazno
-```
-
-**Kaj to počne:**
-- `@Service` pove Springu, da ta razred nudi poslovno logiko
-- `@Value` vstavi vrednosti iz application.properties
-- Model je privzeto prazen, kar sproži **samodejno zaznavanje** iz Foundry Local ob zagonu. To pomeni, da aplikacija deluje z vsakim modelom, ki je naložen v Foundry Local, brez ročne nastavitve.
-
-#### Inicializacija odjemalca:
-```java
-@PostConstruct
-public void init() {
-    // Samodejno zaznaj model iz Foundry Local, če ni izrecno konfiguriran
-    if (model == null || model.isBlank()) {
-        model = detectModel();
-    }
-
-    this.openAIClient = OpenAIOkHttpClient.builder()
-            .baseUrl(baseUrl)                // Osnovni URL že vključuje /v1 iz konfiguracije
-            .apiKey("not-needed")            // Lokalni strežnik ne potrebuje pravega API ključa
-            .build();
-}
-```
-
-**Kaj to počne:**
-- `@PostConstruct` zažene to metodo po tem, ko Spring ustvari storitev
-- Če model ni konfiguriran, poizve na Foundry Local `/v1/models` endpoint in izbere prvi naloženi model
-- Ustvari OpenAI odjemalca, ki kaže na lokalni Foundry Local primer
-- Osnovni URL iz `application.properties` že vključuje `/v1` za združljivost z OpenAI API
-- API ključ je nastavljen na "not-needed", ker lokalni razvoj ne zahteva preverjanja pristnosti
-
-#### Metoda za klepet:
-```java
-public String chat(String message) {
-    try {
-        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
-                .model(model)                    // Kateri model umetne inteligence uporabiti
-                .addUserMessage(message)         // Vaše vprašanje/spodbudnik
-                .maxCompletionTokens(150)        // Omeji dolžino odgovora
-                .temperature(0.7)                // Nadzoruj ustvarjalnost (0.0-1.0)
-                .build();
-        
-        ChatCompletion chatCompletion = openAIClient.chat().completions().create(params);
-        
-        // Izvleci odgovor umetne inteligence iz rezultata API-ja
-        if (chatCompletion.choices() != null && !chatCompletion.choices().isEmpty()) {
-            return chatCompletion.choices().get(0).message().content().orElse("No response found");
-        }
-        
-        return "No response content found";
-    } catch (Exception e) {
-        throw new RuntimeException("Error calling chat completion: " + e.getMessage(), e);
-    }
-}
-```
-
-**Kaj to počne:**
-- **ChatCompletionCreateParams**: Konfigurira zahtevo AI
-  - `model`: Določa, kateri AI model uporabiti (mora ustrezati natančnemu ID-ju iz `foundry model list`)
-  - `addUserMessage`: Doda vaše sporočilo v pogovor
-  - `maxCompletionTokens`: Omeji dolžino odgovora (varčevanje z viri)
-  - `temperature`: Nadzor naključnosti (0.0 = determinističen, 1.0 = kreativen)
-- **API klic**: Pošlje zahtevo Foundry Local
-- **Obdelava odgovora**: Varno pridobi besedilo odgovora AI
-- **Obravnava napak**: Zajame izjeme z uporabnimi napakami
-
-### 4. Odvisnosti projekta (pom.xml)
-
-**Ključne odvisnosti:**
-
-```xml
-<!-- Spring Boot - Application framework -->
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter</artifactId>
-    <version>${spring-boot.version}</version>
-</dependency>
-
-<!-- OpenAI Java SDK - For AI API calls -->
-<dependency>
-    <groupId>com.openai</groupId>
-    <artifactId>openai-java</artifactId>
-    <version>2.12.0</version>
-</dependency>
-
-<!-- Jackson - JSON processing -->
-<dependency>
-    <groupId>com.fasterxml.jackson.core</groupId>
-    <artifactId>jackson-databind</artifactId>
-    <version>2.17.0</version>
-</dependency>
-```
-
-**Kaj to počnejo:**
-- **spring-boot-starter**: Zagotavlja osnovno funkcionalnost Spring Boot
-- **openai-java**: Uradni OpenAI Java SDK za komunikacijo z API
-- **jackson-databind**: Upravlja JSON seralizacijo/deseralizacijo za API klice
-
-## Kako vse skupaj deluje
-
-Tukaj je celoten potek, ko zaženete aplikacijo:
-
-1. **Zagon:** Spring Boot se zažene in prebere `application.properties`
-2. **Ustvarjanje storitve:** Spring ustvari `FoundryLocalService` in vbrizga konfiguracijske vrednosti
-3. **Zaznavanje modela:** Če model ni konfiguriran, storitev poizve Foundry Local `/v1/models` endpoint in samodejno uporabi prvi na voljo model
-4. **Nastavitev odjemalca:** `@PostConstruct` inicializira OpenAI odjemalca za povezavo z Foundry Local
-5. **Izvajanje demo:** `CommandLineRunner` se izvaja po zagonu
-6. **Klic AI:** Demo kliče `foundryLocalService.chat()` z testnim sporočilom
-7. **Zahteva API:** Storitev sestavi in pošlje OpenAI združljivo zahtevo v Foundry Local
-8. **Obdelava odgovora:** Storitev pridobi in vrne odgovor AI
-9. **Izpis:** Aplikacija izpiše odgovor in konča
-
-## Namestitev Foundry Local
-
-1. **Namestite Foundry Local** po navodilih v razdelku [Pogoji](#pogoji).
-
-2. **Zaženite storitev** (če že ne teče):
-   ```bash
-   foundry service start
-   ```
-
-3. **Preverite stanje storitve**, da potrdite, da teče in zabeležite vrata:
-   ```bash
-   foundry service status
-   ```
-
-4. **Prenesite in zaženite model** (prenese se ob prvem zagonu, predpomni za nadaljnje zagon):
-   ```bash
-   foundry model run phi-4-mini
-   ```
-   Ta ukaz odpre interaktivno klepetalno sejo. Izhod je možen z `Ctrl+C`. Model ostane naložen v storitvi.
-
-   > **Namig:** Za prikaz vseh razpoložljivih modelov zaženite `foundry model list`. Zamenjajte `phi-4-mini` z katerimkoli aliasom iz kataloga (npr. `qwen2.5-0.5b` za manjši/hitrejši model).
-
-5. **Preverite, da je model naložen:**
-   ```bash
-   foundry service ps
-   ```
-
-6. **Posodobite `application.properties`, če je potrebno:**
-   - Privzeti `base-url` (`http://localhost:5273/v1`) ustreza privzetim CLI vratom. Posodobite samo, če `foundry service status` pokaže drugačna vrata.
-   - Model je **samodejno zaznan** ob zagonu — konfiguracija ni potrebna.
-
-   ```properties
-   foundry.local.base-url=http://localhost:5273/v1
-   # Model is auto-detected. Uncomment below to override:
-   # foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
-   ```
-
-## Zagon aplikacije
-
-### Korak 1: Preverite, da je model naložen v Foundry Local
-```bash
-foundry service ps
-```
-Če niso na voljo modeli, naložite enega:
-```bash
-foundry model run phi-4-mini
-```
-
-### Korak 2: Sestavite in zaženite aplikacijo
-V drugem terminalu:
-```bash
-cd 04-PracticalSamples/foundrylocal
+```powershell
+$env:FOUNDRY_LOCAL_BASE_URL = "http://127.0.0.1:5273/v1"
+$env:FOUNDRY_LOCAL_MODEL = "qwen2.5-0.5b-instruct-generic-cpu:4"
 mvn spring-boot:run
 ```
 
-Ali sestavite in zaženite kot JAR:
-```bash
-mvn clean package
+Ali pa zaženite zapakirano aplikacijo:
+
+```powershell
 java -jar target/foundry-local-spring-boot-0.0.1-SNAPSHOT.jar
 ```
 
-## Pričakovani rezultat
+Edina vstopna točka Java je `com.example.Application`. Izpiše izbrano
+končno točko, dejanski ID modela, poziv in ustvarjeni odgovor, nato pa zapre kontekst Spring
+in odjemalca HTTP. Neuspešno sklepanje ali manjkajoče besedilo odgovora povzroči
+izhod z napako namesto nadomestnega rezultata, ki bi bil videti kot uspešen.
 
+### Konfiguracija
+
+| Spremenljivka okolja | Privzeta vrednost | Namen |
+| --- | --- | --- |
+| `FOUNDRY_LOCAL_BASE_URL` | `http://127.0.0.1:5273/v1` | Končna točka HTTP vmesnika loopback, vključno s `/v1` |
+| `FOUNDRY_LOCAL_MODEL` | Prazno | Natančen ID modela; sicer izberi edini oglaševani model |
+| `FOUNDRY_LOCAL_PROMPT` | Enostavčno vprašanje o lokalnih modelih | Poziv, ki ga pošlje izvajalnik konzole |
+
+Enakovredni argumenti Spring so `--foundry.local.base-url=...`,
+`--foundry.local.model=...`, in `--foundry.local.prompt=...`.
+Sprejete so samo končne točke HTTP vmesnika loopback. Oddaljene/končne točke v oblaku, vdelani
+poverilnice, nizi poizvedbe in poti brez `/v1` so zavrnjeni.
+
+Prazna nastavitev modela deluje samo, če `/v1/models` oglašuje natanko en model.
+Oglaševani model ni nujno naložen. Če je oglaševanih več modelov,
+nastavite natančen ID naloženega modela, namesto da se zanašate na vrstni red v katalogu.
+
+Zahteve uporabljajo `temperature=0`, omejitev izhoda na 150 žetonov, časovno omejitev 120 sekund in
+brez samodejnih ponovnih poskusov. Polje zahteve `max_tokens` je uporabljeno namenoma:
+pogodba REST za Foundry Local ga podpira, čeprav ga OpenAI Java za novejše modele v oblaku označuje kot zastarelo.
+Identiteta modela izhaja iz konfiguracije ali odkrivanja,
+ne pa iz trditev modela o samem sebi.
+
+## Preverjanje v živo
+
+Ko lokalni strežnik deluje, zaženite vse preizkuse, vključno z izbirnim preizkusom v živo.
+Vrata končne točke zamenjajte z vrednostjo, ki jo izpiše strežnik. Lastnosti Maven z ločili v PowerShellu
+zapišite v narekovajih:
+
+```powershell
+mvn "-Dfoundry.local.live=true" "-Dfoundry.local.base-url=http://127.0.0.1:5273/v1" "-Dfoundry.local.model=qwen2.5-0.5b-instruct-generic-cpu:4" verify
 ```
-=== Foundry Local Demo ===
-Calling Foundry Local service...
-Sending message: Hello! Can you tell me what you are and what model you're running?
-Response from Foundry Local:
-Hello! I'm Phi, an AI developed by Microsoft. I can assist with a wide variety of 
-tasks including answering questions, helping with analysis, creative writing, coding, 
-and general conversation. How can I help you today?
-=========================
-```
 
-## Naslednji koraki
+Preizkus v živo pokliče `Application.main`, poda dejstvo »Glavno mesto
+Francije je Pariz,« vpraša po mestu in preveri, ali je dejansko ustvarjeno besedilo
+`Paris`. Preveri semantični rezultat, ne le uspešnega stanja HTTP.
 
-Za več primerov glejte [Poglavje 04: Praktični primeri](../README.md)
+To je integracijski preizkus, ne merilo natančnosti. Med preverjanjem je ta
+model 0.5B na ločen poziv »2 + 2« odgovoril z `3` prek Jave in neposrednega
+REST. Ne zanašajte se nanj pri računanju ali zagotavljanju dejstev brez neodvisnega
+preverjanja; za izračune uporabite deterministična orodja.
 
-## Reševanje težav
+## Odpravljanje težav
 
-### Pogoste težave
+| Simptom | Preverite |
+| --- | --- |
+| Povezava zavrnjena | Počakajte na sporočilo o pripravljenosti; uporabite izpisana vrata in `/v1` pot. |
+| Oglaševanih je več modelov | Nastavite `FOUNDRY_LOCAL_MODEL` na natančen ID naloženega modela. |
+| Model manjka | Uporabite `--list`ali izrecno dovolite prenos z `--download`. |
+| Ponudnik GPE ne deluje ali se zatakne | Uporabite majhen model za CPE. Model za GPE v predpomnilniku še vedno potrebuje svojega ponudnika. |
+| CLI še vedno deluje `initializing` | Preberite `foundry server logs --lines 80`; ustavite demon in uporabite pomočnika SDK. |
+| TLS za NuGet/prenos ni uspel | Odpravite težave z omrežnim dostopom ali uporabite zgoraj navedeni preverjeni nadomestni postopek za Windows x64. Ne onemogočite TLS. |
+| Vrata so zasedena | Uporabite `--port 0` in konfigurirajte Javo z izpisano končno točko. |
+| Ni možnosti ali pa je besedilo prazno | Aplikacija namerno odpove; preglejte dnevnike modela in izvajalnega okolja. |
 
-**"Povezava zavrnjena" ali "Storitev ni na voljo"**
-- Preverite storitev: `foundry service status`
-- Ponovno zaženite, če je potrebno: `foundry service restart`
-- Preverite, da vrata v `application.properties` ustrezajo izpisu `foundry service status`
-- Prepričajte se, da URL konča z `/v1`: `http://localhost:5273/v1`
+## Izvorna koda in reference
 
-**"Model ni najden" ob zagonu**
-- Aplikacija samodejno zazna model. Prepričajte se, da je naložen vsaj en model: `foundry service ps`
-- Če ni naloženih modelov: `foundry model run phi-4-mini`
-- Če ste ročno nastavili ime modela v `application.properties`, preverite, da ustreza izpisu `foundry model list`
-
-**Napake "400 Bad Request"**
-- Prepričajte se, da osnovni URL vključuje `/v1`: `http://localhost:5273/v1`
-- Poskrbite, da v kodi uporabljate `maxCompletionTokens()` (ne zastarelega `maxTokens()`)
-
-**Napake pri prevajanju Maven**
-- Poskrbite, da imate Java 21 ali novejšo: `java -version`
-- Počistite in ponovno sestavite: `mvn clean compile`
-- Preverite internetno povezavo za prenos odvisnosti
-
-**Težave s povezavo do storitve**
-- Če vidite `Request to local service failed`, zaženite: `foundry service restart`
-- Preverite naložene modele: `foundry service ps`
-- Oglejte si dnevniške datoteke storitve: `foundry service diag`
+- [Application.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/Application.java): enkratni izvajalnik Spring Boot.
+- [FoundryLocalService.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/FoundryLocalService.java): tipizirano odkrivanje in lokalni klepet z dopolnjevanjem.
+- [FoundryLocalServiceTest.java](../../../../04-PracticalSamples/foundrylocal/src/test/java/com/example/FoundryLocalServiceTest.java): pogodba HTTP, izvajalnik in preizkusi v živo.
+- [start-foundry.mjs](../../../../04-PracticalSamples/foundrylocal/scripts/start-foundry.mjs): strežnik REST uradnega SDK-ja z izbiro modela iz predpomnilnika in čiščenjem.
+- [install-foundry-runtime.ps1](../../../../04-PracticalSamples/foundrylocal/scripts/install-foundry-runtime.ps1): preverjen nadomestni postopek za izvirno izvajalno okolje Windows x64.
+- [application.properties](../../../../04-PracticalSamples/foundrylocal/src/main/resources/application.properties), [pom.xml](../../../../04-PracticalSamples/foundrylocal/pom.xml), in [package.json](../../../../04-PracticalSamples/foundrylocal/package.json): konfiguracija in odvisnosti.
+- [Integracija REST za Foundry Local](https://learn.microsoft.com/azure/foundry-local/how-to/how-to-integrate-with-inference-sdks).
+- [Izdaja Foundry Local 2.0.1 in opombe o selitvi](https://github.com/microsoft/Foundry-Local/releases/tag/v2.0.1).
+- [Poglavje 04: Praktični vzorci](../README.md).
 
 ---
 
 <!-- CO-OP TRANSLATOR DISCLAIMER START -->
 **Omejitev odgovornosti**:
-Ta dokument je bil preveden z uporabo storitve za prevajanje z umetno inteligenco [Co-op Translator](https://github.com/Azure/co-op-translator). Čeprav si prizadevamo za natančnost, vas opozarjamo, da avtomatizirani prevodi lahko vsebujejo napake ali netočnosti. Izvirni dokument v njegovem izvirnem jeziku velja za avtoritativni vir. Za kritične informacije priporočamo strokovni človeški prevod. Nismo odgovorni za morebitna nesporazume ali napačne interpretacije, ki izhajajo iz uporabe tega prevoda.
+Ta dokument je bil preveden z uporabo AI prevajalske storitve [Co-op Translator](https://github.com/Azure/co-op-translator). Čeprav si prizadevamo za natančnost, vas prosimo, da upoštevate, da avtomatizirani prevodi lahko vsebujejo napake ali netočnosti. Izvirni dokument v njegovem izvirnem jeziku je treba obravnavati kot avtoritativni vir. Za kritične informacije je priporočljiv strokovni človeški prevod. Ne odgovarjamo za morebitna nesporazume ali napačne interpretacije, ki izhajajo iz uporabe tega prevoda.
 <!-- CO-OP TRANSLATOR DISCLAIMER END -->

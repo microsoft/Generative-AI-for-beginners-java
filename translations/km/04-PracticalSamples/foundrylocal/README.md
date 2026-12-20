@@ -1,355 +1,230 @@
-# មេរៀន Foundry Local Spring Boot
+# មេរៀន Spring Boot ជាមួយ Foundry Local
 
-## បញ្ជីមេរៀន
+ដំណើរការម៉ូដែលភាសាតូចមួយនៅលើម៉ាស៊ីនផ្ទាល់ខ្លួន ហើយហៅ
+ចំណុច REST ដែលឆបគ្នាជាមួយ OpenAI ពីកម្មវិធីកុងសូល Java។ មិនប្រើការដាក់ពង្រាយលើ Azure ការចូលគណនី Azure
+សោ API លើ cloud ឬការសន្និដ្ឋានលើ cloud ទេ។ **GPT-5.6 Luna មានតែនៅលើ Azure ប៉ុណ្ណោះ; កុំ
+កំណត់រចនាសម្ព័ន្ធវាជាម៉ូដែល Foundry Local.**
 
-- [លក្ខខណ្ឌជាមុន](#លក្ខខណ្ឌជាមុន)
-- [ទិដ្ឋភាពគម្រោង](#ទិដ្ឋភាពគម្រោង)
-- [យល់ដឹងអំពីកូដ](#យល់ដឹងអំពីកូដ)
-  - [1. ការកំណត់កម្មវិធី (application.properties)](#1-ការកំណត់កម្មវិធី-applicationproperties)
-  - [2. ថ្នាក់កម្មវិធីសំខាន់ (Application.java)](#2-ថ្នាក់កម្មវិធីសំខាន់-applicationjava)
-  - [3. ស្រទាប់សេវាកម្ម AI (FoundryLocalService.java)](#3-ស្រទាប់សេវាកម្ម-ai-foundrylocalservicejava)
-  - [4. ខួប Dependencies គម្រោង (pom.xml)](#4-ខួប-dependencies-គម្រោង-pomxml)
-- [របៀបដែលវាផ្គុំគ្នា](#របៀបដែលវាផ្គុំគ្នា)
-- [ការដំឡើង Foundry Local](#ការដំឡើង-foundry-local)
-- [ការប្រើកម្មវិធី](#ការប្រើកម្មវិធី)
-- [លទ្ធផលដែលរំពឹងទុក](#លទ្ធផលដែលរំពឹងទុក)
-- [ជំហានបន្ទាប់](#ជំហានបន្ទាប់)
-- [ដោះស្រាយបញ្ហា](#ដោះស្រាយបញ្ហា)
+## កំណែ និងតម្រូវការជាមុន
 
+| សមាសភាគ | កំណែ |
+| --- | --- |
+| Java | 21 ឬថ្មីជាងនេះ |
+| Maven | 3.6.3 ឬថ្មីជាងនេះ |
+| Spring Boot | 4.1.1 |
+| OpenAI Java SDK | 4.63.1 |
+| Foundry Local SDK (ម៉ាស៊ីនមេ REST មូលដ្ឋាន) | 2.0.1 |
+| Node.js (ម៉ាស៊ីនមេ REST មូលដ្ឋាន) | 20 ឬថ្មីជាងនេះ |
+| Foundry Local CLI (ជាជម្រើស និងចេញផ្សាយដាច់ដោយឡែក) | កំណែមើលសាកល្បង 0.10.3 |
 
-## លក្ខខណ្ឌជាមុន
+Spring Boot គ្រប់គ្រងកំណែរបស់ Spring Framework, Jackson, JUnit និងកម្មវិធីជំនួយ Maven។
+ឧទាហរណ៍នេះប្រើ OpenAI Java SDK ដោយផ្ទាល់ មិនប្រើ Spring AI ទេ។ លក្ខណៈសម្បត្តិ និងឃ្លាំង
+Spring AI milestone ដែលលែងប្រើ ត្រូវបានដកចេញហើយ។
 
-មុននឹងចាប់ផ្តើមមេរៀននេះ សូមប្រាកដថាអ្នកមាន៖
+ម៉ូដែលចាប់ផ្ដើមដែលណែនាំគឺ **Qwen 2.5 0.5B**, កំណែ CPU
+`qwen2.5-0.5b-instruct-generic-cpu:4` (ប្រមាណ 822 MB នៅក្នុងកាតាឡុក).
+វាមិនតម្រូវឱ្យមានកម្មវិធីផ្ដល់ដំណើរការ GPU ទេ។ អាចជ្រើសរើសម៉ូដែលតូចៗដែលគាំទ្រ និងមានក្នុងឃ្លាំងសម្ងាត់ផ្សេងទៀត
+ដោយបញ្ជាក់ជាក់លាក់។ ការដំឡើងម៉ូដែល និង runtime ត្រូវការការចូលប្រើបណ្ដាញ;
+ប្រូមភต์ និងការសន្និដ្ឋាននៅតែដំណើរការក្នុងមូលដ្ឋាន។ Foundry Local អាចនៅតែបញ្ចេញព័ត៌មានវិនិច្ឆ័យ runtime តិចតួច
+ទោះបីបិទ telemetry ដែលមិនចាំបាច់ក៏ដោយ។
 
-- **Java 21 ឬខ្ពស់ជាងនេះ** ដំឡើងលើប្រព័ន្ធរបស់អ្នក
-- **Maven 3.6+** សម្រាប់កំណត់សំណុំគម្រោង
-- **Foundry Local** ត្រូវបានដំឡើងហើយកំពុងដំណើរការ
+ដំណើរការពាក្យបញ្ជាខាងក្រោមពីថតគំរូនេះ។
 
-### **ដំឡើង Foundry Local:**
+## បង្កើត និងសាកល្បង Java
 
-> **ចំណាំ:** Foundry Local CLI មានសម្រាប់ **Windows** និង **macOS** តែប៉ុណ្ណោះ។ Linux ត្រូវបានគាំទ្របានតាមរយៈ [Foundry Local SDKs](https://github.com/microsoft/Foundry-Local) (Python, JavaScript, C#, Rust)។
-
-```bash
-# វីនដូូ
-winget install Microsoft.FoundryLocal
-
-# ម៉ាក់អូស
-brew tap microsoft/foundrylocal
-brew install foundrylocal
+```powershell
+mvn clean verify
 ```
-  
-ផ្ទៀងផ្ទាត់ការដំឡើង៖  
-```bash
+
+តេស្តកិច្ចសន្យា HTTP បើកម៉ាស៊ីនមេ loopback បណ្ដោះអាសន្ន ហើយសាកល្បង
+OpenAI Java SDK ពិតប្រាកដ។ វាគ្របដណ្ដប់លើការបម្លែងសំណើជាស៊េរី ការស្វែងរកម៉ូដែល ការជ្រើសរើសម៉ូដែលជាក់លាក់
+បញ្ជីម៉ូដែលមិនច្បាស់លាស់ ឬមានទម្រង់មិនត្រឹមត្រូវ កំហុស HTTP ចម្លើយទទេ
+URL ដែលប្រើតែក្នុងមូលដ្ឋាន និងការបញ្ជូនកំហុសពីបន្ទាត់ពាក្យបញ្ជា។ វាមិនត្រូវការម៉ូដែល ឬ
+ការចូលប្រើបណ្ដាញក្រៅពីការដំឡើង dependency របស់ Maven ទេ។ តេស្តផ្ទាល់អាចបើកប្រើតាមជម្រើស។
+
+## ចាប់ផ្ដើមម៉ូដែលមូលដ្ឋាន
+
+### ណែនាំ៖ ម៉ាស៊ីនមេ SDK ដែលបានកំណត់កំណែជាក់លាក់
+
+មិនមាន SDK Java ដើមសម្រាប់ Foundry Local ទេ។ កម្មវិធីជំនួយ Node.js តូចមួយបង្ហោះម៉ាស៊ីនមេ REST របស់
+SDK ផ្លូវការ; កម្មវិធី និងសំណើជជែកនៅតែប្រើ Java។
+
+ដំឡើង dependency runtime ដែលបានកំណត់កំណែជាក់លាក់៖
+
+```powershell
+npm ci
+```
+
+ប្រសិនបើ Windows x64 មិនអាចភ្ជាប់ទៅ NuGet ក្នុងអំឡុងពេលដំឡើង native របស់ SDK បានទេ សូមប្រើជម្រើសបម្រុងដែលផ្ដល់ជូន។
+វាទាញយកបណ្ណសារ runtime ផ្លូវការដែលត្រូវគ្នាពី GitHub ពិនិត្យ
+តម្លៃ hash SHA-256 របស់ការចេញផ្សាយ ហើយដាក់ DLL របស់វានៅជាប់នឹង native addon។ វាមិន
+បិទការផ្ទៀងផ្ទាត់ TLS មិនតម្រូវឱ្យមានសិទ្ធិអ្នកគ្រប់គ្រង និងមិនកែប្រែកូដប្រភពរបស់ SDK ទេ។
+
+```powershell
+npm ci --ignore-scripts
+pwsh -File ./scripts/install-foundry-runtime.ps1
+```
+
+រាយម៉ូដែលដែលមានក្នុងឃ្លាំងសម្ងាត់នៅលើម៉ាស៊ីននេះរួចហើយ៖
+
+```powershell
+npm run start:foundry -- --list
+```
+
+ពេលដំណើរការលើកដំបូង សូមអនុញ្ញាតការទាញយកម៉ូដែល CPU តូចនេះដោយជាក់លាក់៖
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --download --port 5273
+```
+
+ពេលដំណើរការលើកក្រោយ សូមលុបចោល `--download` ដើម្បីតម្រូវឱ្យម៉ូដែលមានក្នុងឃ្លាំងសម្ងាត់៖
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --port 5273
+```
+
+កម្មវិធីជំនួយជ្រើសរើសម៉ូដែលដែលត្រូវគ្នាក្នុងឃ្លាំងសម្ងាត់ជាមុន អនុញ្ញាតឱ្យប្រើឈ្មោះកាត់ ឬ ID វ៉ារ្យ៉ង់ពេញលេញ
+ហើយបដិសេធម៉ូដែលដែលមិនមាន លុះត្រាតែបានផ្ដល់ `--download` ។ វាចុះឈ្មោះតែកម្មវិធីផ្ដល់ដំណើរការរបស់
+ម៉ូដែលដែលបានជ្រើសរើសប៉ុណ្ណោះ នៅពេលដែលត្រូវការ។ វ៉ារ្យ៉ង់ GPU ក្នុងឃ្លាំងសម្ងាត់នៅតែអាច
+ត្រូវការកញ្ចប់កម្មវិធីផ្ដល់ដំណើរការ និងកម្មវិធីបញ្ជាដែលត្រូវគ្នា។
+
+ប្រសិនបើច្រក 5273 កំពុងត្រូវបានប្រើ សូមបញ្ជូន `--port 0` សម្រាប់ច្រកដែលទំនេរ។ នៅពេលរួចរាល់ កម្មវិធីជំនួយបង្ហាញ
+`FOUNDRY_LOCAL_BASE_URL`ទីតាំងចំណុចបញ្ចប់ `FOUNDRY_LOCAL_MODEL` ID ពិតប្រាកដ និង PID របស់វា។
+ប្រើចំណុចបញ្ចប់ដែលបានបង្ហាញក្នុង Java។ ទុកបង្អួចស្ថានីយនេះឱ្យបើក ខណៈពេលដំណើរការ Java;
+**Ctrl+C** បញ្ឈប់ម៉ាស៊ីនមេ REST ហើយបញ្ចេញម៉ូដែល។
+
+ឃ្លាំងសម្ងាត់លំនាំដើមគឺ `~/.foundry/cache/models`។ កំណត់ `FOUNDRY_LOCAL_CACHE_DIR` សម្រាប់
+ឃ្លាំងសម្ងាត់ដែលមានស្រាប់ផ្សេងទៀត។ កំណត់ហេតុ និងស្ថានភាពកម្មវិធីជំនួយត្រូវបានសរសេរនៅក្នុងថតគំរូនេះ។ បញ្ឈប់កម្មវិធីជំនួយមុនពេលដំណើរការ
+`target/foundry-local` ។ `mvn clean`.
+
+### ជាជម្រើស៖ Foundry Local CLI
+
+CLI និង SDK មានកំណែចេញផ្សាយដាច់ដោយឡែក៖ CLI **0.10.3** រួមបញ្ចូល SDK កំណែ **1.2.4**;
+កម្មវិធីជំនួយខាងលើប្រើ SDK កំណែ **2.0.1**. ការដំឡើង CLI កំណែចុងក្រោយបំផុត មិនដំឡើង
+SDK ភាសាកំណែចុងក្រោយបំផុតទេ។ សូមមើល [កំណត់ចំណាំការចេញផ្សាយ CLI](https://github.com/microsoft/Foundry-Local/releases/tag/cli-preview-0.10.3).
+
+នៅលើ Windows ប្រើពាក្យបញ្ជាដំឡើងសម្រាប់អ្នកប្រើប្រាស់ម្នាក់ៗ ប្រសិនបើគ្មាន CLI៖
+
+```powershell
+winget install --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+```
+
+ឬធ្វើបច្ចុប្បន្នភាពការដំឡើងដែលមានស្រាប់៖
+
+```powershell
+winget upgrade --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
 foundry --version
 ```
-  
-## ទិដ្ឋភាពគម្រោង
 
-គម្រោងនេះមានបួនផ្នែកសំខាន់៖
+CLI 0.10.x ជំនួសពាក្យបញ្ជាចាស់ៗ `foundry service` ដោយពាក្យបញ្ជា `foundry server`:
 
-1. **Application.java** - ចំណុចចូលកម្មវិធី Spring Boot សំខាន់
-2. **FoundryLocalService.java** - ស្រទាប់សេវាកម្មដែលគ្រប់គ្រងការប្រាស្រ័យទាក់ទង AI
-3. **application.properties** - ការកំណត់សម្រាប់ការភ្ជាប់ Foundry Local
-4. **pom.xml** - ខួប dependencies និងការកំណត់គម្រោង
-
-## យល់ដឹងអំពីកូដ
-
-### 1. ការកំណត់កម្មវិធី (application.properties)
-
-**ឯកសារ៖** `src/main/resources/application.properties`
-
-```properties
-foundry.local.base-url=http://localhost:5273/v1
-# foundry.local.model is auto-detected from Foundry Local. Set it here to override:
-# foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
+```powershell
+foundry server start --port 5273
+foundry cache list
+foundry model load qwen2.5-0.5b-instruct-generic-cpu:4
+foundry server status --output json
 ```
-  
-**អ្វីដែលវាធ្វើ៖**  
-- **base-url**: បញ្ជាក់ទីតាំងជំរុញផលិតកម្ម Foundry Local កំពុងដំណើរការ រួមមានផ្លូវ `/v1` សម្រាប់ភាពឆបគ្នាជាមួយ OpenAI API។ ផត់ផតលំនាំដើមគឺ `5273`។ ប្រសិនបើផត់ផតខុសគ្នា សូមពិនិត្យវាជាមួយ `foundry service status`។  
-- **model** (ជាជម្រើស): ឈ្មោះម៉ូដែល AI ដែលត្រូវប្រើសម្រាប់បង្កើតអត្ថបទ។ **លំនាំដើមកម្មវិធីនឹងស្វ័យប្រមាណម៉ូដែល** តាមការសួរព័ត៌មាន `/v1/models` របស់ Foundry Local នៅពេលចាប់ផ្តើម ដូច្នេះអ្នកមិនចាំបាច់កំណត់វាទេ។ អ្នកអាចកំណត់វាដោយច្បាស់ចង់លុបចោលការស្វ័យប្រមាណបើចាំបាច់។
 
-**មូលដ្ឋានគោលន័យ៖** Spring Boot នឹងបញ្ចូលទិន្នន័យទាំងនេះដោយស្វ័យប្រវត្តិ និងធ្វើអោយវាអាចប្រើបានក្នុងកម្មវិធីរបស់អ្នកតាមរយៈអ្នូត `@Value`។
+`model load` ត្រូវការម៉ូដែលដែលបានទាញយករួច។ ពិនិត្យ `foundry model --help` សម្រាប់
+ពាក្យបញ្ជាទាញយក។ ប្រើចំណុចបញ្ចប់ជាក់ស្ដែងពីលទ្ធផលស្ថានភាព; បើមិនដូច្នោះទេ CLI
+កំណត់លំនាំដើមទៅច្រកដែលបានកំណត់ដោយស្វ័យប្រវត្តិ។ កុំចាប់ផ្ដើម CLI និងកម្មវិធីជំនួយ SDK
+លើច្រកតែមួយ។ ពេលរួចរាល់៖
 
-### 2. ថ្នាក់កម្មវិធីសំខាន់ (Application.java)
-
-**ឯកសារ៖** `src/main/java/com/example/Application.java`
-
-```java
-@SpringBootApplication
-public class Application {
-    public static void main(String[] args) {
-        SpringApplication app = new SpringApplication(Application.class);
-        app.setWebApplicationType(WebApplicationType.NONE);  // មិនចាំបាច់មានម៉ាស៊ីនបម្រើវេបសាយ
-        app.run(args);
-    }
+```powershell
+foundry server stop
 ```
-  
-**អ្វីដែលវាធ្វើ៖**  
-- `@SpringBootApplication` អនុញ្ញាតផ្ទាល់ការកំណត់ Spring Boot  
-- `WebApplicationType.NONE` ជូនដំណឹងថាអាជីវកម្មនេះជាកម្មវិធីបញ្ជាលើ Command-Line មិនមែនជា Web server  
-- មធ្យោបាយចម្បងចាប់ផ្តើមកម្មវិធី Spring
 
-**កម្មវិធីដំណើរការសាកល្បង៖**  
-```java
-@Bean
-public CommandLineRunner foundryLocalRunner(FoundryLocalService foundryLocalService) {
-    return args -> {
-        System.out.println("=== Foundry Local Demo ===");
-        System.out.println("Calling Foundry Local service...");
-        
-        String testMessage = "Hello! Can you tell me what you are and what model you're running?";
-        System.out.println("Sending message: " + testMessage);
-        
-        String response = foundryLocalService.chat(testMessage);
-        System.out.println("Response from Foundry Local:");
-        System.out.println(response);
-        System.out.println("=========================");
-    };
-}
-```
-  
-**អ្វីដែលវាធ្វើ៖**  
-- `@Bean` បង្កើតផ្នែកទ្រទ្រង់ដែល Spring គ្រប់គ្រង  
-- `CommandLineRunner` រត់កូដបន្ទាប់ពី Spring Boot ចាប់ផ្តើម  
-- `foundryLocalService` ត្រូវបានបញ្ជូលដោយ Spring (dependency injection)  
-- ផ្ញើសារ​សាកល្បងទៅ AI ហើយបង្ហាញការឆ្លើយតប
+## ដំណើរការកម្មវិធី Java
 
-### 3. ស្រទាប់សេវាកម្ម AI (FoundryLocalService.java)
+នៅក្នុងបង្អួចស្ថានីយទីពីរ កំណត់ចំណុចបញ្ចប់ និង ID ម៉ូដែលពេញលេញដែលម៉ាស៊ីនមេរបស់អ្នកបានបង្ហាញ៖
 
-**ឯកសារ៖** `src/main/java/com/example/FoundryLocalService.java`
-
-#### ការចាក់បញ្ចូលការកំណត់៖  
-```java
-@Service
-public class FoundryLocalService {
-    
-    @Value("${foundry.local.base-url:http://localhost:5273/v1}")
-    private String baseUrl;
-    
-    @Value("${foundry.local.model:}")
-    private String model;    // ស្វ័យប្រមានបើទទេ
-```
-  
-**អ្វីដែលវាធ្វើ៖**  
-- `@Service` អោយដឹងថាថ្នាក់នេះផ្តល់យុទ្ធសាស្ត្រអាជីវកម្ម  
-- `@Value` ចាក់បញ្ចូលតម្លៃកំណត់ពី application.properties  
-- ម៉ូដែលដើមគឺទទេ ដែលបណ្តាលឲ្យមានការស្វ័យប្រមាណពី Foundry Local នៅពេលចាប់ផ្តើម។ នេះមានន័យថាកម្មវិធីដំណើរការជាមួយម៉ូដែលណាមួយដែលបានដាក់នៅក្នុង Foundry Local ដោយមិនចាំបាច់កំណត់ដោយដៃ។
-
-#### ការចាប់ផ្តើម Client៖  
-```java
-@PostConstruct
-public void init() {
-    // ស្វ័យប្រវត្តិនិយាយកំណត់ម៉ូដែលពី Foundry Local ប្រសិនបើមិនបានកំណត់ជាក់លាក់
-    if (model == null || model.isBlank()) {
-        model = detectModel();
-    }
-
-    this.openAIClient = OpenAIOkHttpClient.builder()
-            .baseUrl(baseUrl)                // URL មូលដ្ឋានមានរួចហើយ /v1 ពីការកំណត់
-            .apiKey("not-needed")            // ម៉ាស៊ីនមូលដ្ឋានមិនត្រូវការកូន API ពិតប្រាកដ
-            .build();
-}
-```
-  
-**អ្វីដែលវាធ្វើ៖**  
-- `@PostConstruct` រត់មធ្យោបាយនេះបន្ទាប់ពី Spring បង្កើតសេវាកម្ម  
-- ប្រសិនបើមិនមានម៉ូដែលកំណត់ វាស្នើសុំ `/v1/models` របស់ Foundry Local ហើយជ្រើសរើសម៉ូដែលដំបូងដែលបានទាញយក  
-- បង្កើត client OpenAI ដែលបង្ហាញទៅម៉ាស៊ីន Foundry Local របស់អ្នក  
-- base URL ពី `application.properties` មាន `/v1` សម្រាប់ភាពឆបគ្នា OpenAI API  
-- គ្រាប់លេខ API បានកំណត់ជា "not-needed" ព្រោះការអភិវឌ្ឍតំបន់មូលដ្ឋានមិនត្រូវការសម្ងាត់
-
-#### វិធីសាស្រ្ត Chat៖  
-```java
-public String chat(String message) {
-    try {
-        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
-                .model(model)                    // ម៉ូដែល AI ដែលត្រូវប្រើ
-                .addUserMessage(message)         // សំណួរ/ការជំនួយរបស់អ្នក
-                .maxCompletionTokens(150)        // កំណត់ប្រវែងចម្លើយ
-                .temperature(0.7)                // គ្រប់គ្រងភាពច្នៃប្រឌិត (0.0-1.0)
-                .build();
-        
-        ChatCompletion chatCompletion = openAIClient.chat().completions().create(params);
-        
-        // ដកចេញចម្លើយ AI ពីលទ្ធផល API
-        if (chatCompletion.choices() != null && !chatCompletion.choices().isEmpty()) {
-            return chatCompletion.choices().get(0).message().content().orElse("No response found");
-        }
-        
-        return "No response content found";
-    } catch (Exception e) {
-        throw new RuntimeException("Error calling chat completion: " + e.getMessage(), e);
-    }
-}
-```
-  
-**អ្វីដែលវាធ្វើ៖**  
-- **ChatCompletionCreateParams**៖ កំណត់សំណើ AI  
-  - `model`: បញ្ជាក់ម៉ូដែល AI ដែលត្រូវប្រើ (ត្រូវតែត្រូវនឹង ID ត្រឹមត្រូវពី `foundry model list`)  
-  - `addUserMessage`: បន្ថែមសាររបស់អ្នកទៅក្នុងសន្ទនារ  
-  - `maxCompletionTokens`: កំណត់កំរិតប្រវែងការឆ្លើយតប (សន្សំធនធាន)  
-  - `temperature`: គ្រប់គ្រងការរញ្ជួយ (0.0 = លំអៀង, 1.0 = បង្កើតច្នៃប្រឌិត)  
-- **API Call**៖ ផ្ញើសំណើទៅ Foundry Local  
-- **ការដោះស្រាយចម្លើយ**៖ ដកអត្ថបទចម្លើយ AI ដោយមានសុវត្ថិភាព  
-- **ការដោះស្រាយកម្រិតបញ្ហា**៖ រុំកម្រងករណី exception ជាមួយសារ error ដែលមានប្រយោជន៍
-
-### 4. ខួប Dependencies គម្រោង (pom.xml)
-
-**ខួបសំខាន់៖**
-
-```xml
-<!-- Spring Boot - Application framework -->
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter</artifactId>
-    <version>${spring-boot.version}</version>
-</dependency>
-
-<!-- OpenAI Java SDK - For AI API calls -->
-<dependency>
-    <groupId>com.openai</groupId>
-    <artifactId>openai-java</artifactId>
-    <version>2.12.0</version>
-</dependency>
-
-<!-- Jackson - JSON processing -->
-<dependency>
-    <groupId>com.fasterxml.jackson.core</groupId>
-    <artifactId>jackson-databind</artifactId>
-    <version>2.17.0</version>
-</dependency>
-```
-  
-**អ្វីដែលវាធ្វើ៖**  
-- **spring-boot-starter**៖ ផ្តល់មុខងារមូលដ្ឋាន Spring Boot  
-- **openai-java**៖ គម្រោង Java SDK ផ្លូវការសម្រាប់ OpenAI API  
-- **jackson-databind**៖ ដំណើរការសម្រួល JSON សម្រាប់កម្មវិធី API
-
-## របៀបដែលវាផ្គុំគ្នា
-
-នេះជាជួរប្រតិបត្តិពេញលេញពេលអ្នករត់កម្មវិធី៖
-
-1. **ចាប់ផ្តើម**: Spring Boot ចាប់ផ្តើម ហើយអាន `application.properties`  
-2. **ការបង្កើតសេវាកម្ម**: Spring បង្កើត `FoundryLocalService` ហើយចាក់បញ្ចូលតម្លៃកំណត់  
-3. **ការស្វ័យប្រមាណម៉ូដែល**: ប្រសិនបើមិនមានម៉ូដែល ការសេវាស្នើសុំ `/v1/models` របស់ Foundry Local ហើយប្រើម៉ូដែលដំបូងនៅស្រាប់  
-4. **ការកំណត់ client**: `@PostConstruct` ចាប់ផ្តើម client OpenAI ဆាកដល់ Foundry Local  
-5. **ការប្រើប្រាស់សាកល្បង**: `CommandLineRunner` ធ្វើការប្រតិបត្តិបន្ទាប់ពីចាប់ផ្តើម  
-6. **សារហៅ AI**: ដំណើរការនៅ `foundryLocalService.chat()` ជាមួយសារសាកល្បង  
-7. **សំណើ API**: សេវាកម្មកសាង និងផ្ញើសំណើ OpenAI-compatible ទៅ Foundry Local  
-8. **ដោះស្រាយចម្លើយ**: សេវាកម្មដក ចម្លើយ AI ហើយត្រឡប់វិញ  
-9. **បង្ហាញលទ្ធផល**: កម្មវិធីបោះពុម្ពចម្លើយ ហើយចេញពីកម្មវិធី
-
-## ការដំឡើង Foundry Local
-
-1. **ដំឡើង Foundry Local** ដោយអនុវត្តតាមសេចក្តីណែនាំនៅក្នុងផ្នែក [លក្ខខណ្ឌជាមុន](#លក្ខខណ្ឌជាមុន)។
-
-2. **ចាប់ផ្តើមសេវាកម្ម** (ប្រសិនបើមិនបានដំណើរការ):  
-   ```bash
-   foundry service start
-   ```
-  
-3. **ពិនិត្យស្ថានភាពសេវាកម្ម** ដើម្បីបញ្ជាក់ថាវាកំពុងដំណើរការ និងចំណាំប័រផត់ផត:  
-   ```bash
-   foundry service status
-   ```
-  
-4. **ទាញយក និងរត់ម៉ូដែល** (ទាញយកលើកដំបូង ហើយផ្ទុកក្នុង cache សម្រាប់ដំណើរការជាបន្ទាប់):  
-   ```bash
-   foundry model run phi-4-mini
-   ```
-   នេះបើកកិច្ចប្រជុំជជែកអន្តរកម្ម អ្នកអាចចេញដោយចុច `Ctrl+C`។ ម៉ូដែលនៅតែត្រូវបានផ្ទុកក្នុងសេវាកម្ម។
-
-   > **គន្លឹះ:** រត់ `foundry model list` ដើម្បីមើលម៉ូដែលទាំងអស់ដែលមាន។ ជំនួស `phi-4-mini` ជាមួយបុព្វហេតុណាមួយក្នុងបញ្ជី (ឧ. `qwen2.5-0.5b` សម្រាប់ម៉ូដែលតូច/រហ័សជាង)។
-
-5. **ផ្ទៀងផ្ទាត់ម៉ូដែលត្រូវបានដាក់:**  
-   ```bash
-   foundry service ps
-   ```
-  
-6. **អាប់ដេត `application.properties` ប្រសិនបើចាំបាច់៖**  
-   - base-url លំនាំដើម (`http://localhost:5273/v1`) ត្រូវនឹងច្រក CLI លំនាំដើម។ បើផត់ផតផ្សេង សូមធ្វើបច្ចុប្បន្នភាពតែប៉ុណ្ណោះ។  
-   - ម៉ូដែលត្រូវបាន **ស្វ័យប្រមាណ** នៅពេលចាប់ផ្តើម — មិនចាំបាច់កំណត់។
-
-   ```properties
-   foundry.local.base-url=http://localhost:5273/v1
-   # Model is auto-detected. Uncomment below to override:
-   # foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
-   ```
-  
-## ការប្រើកម្មវិធី
-
-### ជំហាន 1: ប្រាកដថាម៉ូដែលបានផ្ទុកក្នុង Foundry Local  
-```bash
-foundry service ps
-```
-  
-ប្រសិនបើគ្មានម៉ូដែលបង្ហាញ ចំណុះមួយ:  
-```bash
-foundry model run phi-4-mini
-```
-  
-### ជំហាន 2: បង្កើត និងរត់កម្មវិធី  
-នៅក្នុង Terminal ផ្សេងទៀត:  
-```bash
-cd 04-PracticalSamples/foundrylocal
+```powershell
+$env:FOUNDRY_LOCAL_BASE_URL = "http://127.0.0.1:5273/v1"
+$env:FOUNDRY_LOCAL_MODEL = "qwen2.5-0.5b-instruct-generic-cpu:4"
 mvn spring-boot:run
 ```
-  
-ឬបង្កើត និងដំណើរការជា JAR:  
-```bash
-mvn clean package
+
+ឬដំណើរការកម្មវិធីដែលបានខ្ចប់៖
+
+```powershell
 java -jar target/foundry-local-spring-boot-0.0.1-SNAPSHOT.jar
 ```
-  
-## លទ្ធផលដែលរំពឹងទុក
 
+ចំណុចចូល Java តែមួយគឺ `com.example.Application`។ វាបង្ហាញចំណុចបញ្ចប់ដែលបានជ្រើសរើស
+ID ម៉ូដែលពិតប្រាកដ ប្រូមភต์ និងចម្លើយដែលបានបង្កើត រួចបិទ Spring
+context និង HTTP client របស់វា។ ការសន្និដ្ឋានបរាជ័យ ឬអត្ថបទចម្លើយបាត់ នឹងបង្កើត
+លទ្ធផលបរាជ័យ ជំនួសឱ្យទិន្នន័យក្លែងបន្លំដែលមើលទៅដូចជាជោគជ័យ។
+
+### ការកំណត់រចនាសម្ព័ន្ធ
+
+| អថេរបរិស្ថាន | លំនាំដើម | គោលបំណង |
+| --- | --- | --- |
+| `FOUNDRY_LOCAL_BASE_URL` | `http://127.0.0.1:5273/v1` | ចំណុចបញ្ចប់ HTTP loopback រួមទាំង `/v1` |
+| `FOUNDRY_LOCAL_MODEL` | ទទេ | ID ម៉ូដែលពេញលេញ; បើមិនដូច្នោះទេ ជ្រើសរើសម៉ូដែលតែមួយដែលបានប្រកាស |
+| `FOUNDRY_LOCAL_PROMPT` | សំណួរមួយប្រយោគអំពីម៉ូដែលមូលដ្ឋាន | ប្រូមភต์ដែលផ្ញើដោយកម្មវិធីដំណើរការកុងសូល |
+
+អាគុយម៉ង់ Spring ដែលមានតម្លៃស្មើគ្នាគឺ `--foundry.local.base-url=...`,
+`--foundry.local.model=...`និង `--foundry.local.prompt=...`.
+អនុញ្ញាតតែចំណុចបញ្ចប់ HTTP loopback ប៉ុណ្ណោះ។ ចំណុចបញ្ចប់/cloud ពីចម្ងាយ ព័ត៌មានសម្ងាត់ដែលបង្កប់
+ខ្សែអក្សរសំណួរ និងផ្លូវដែលគ្មាន `/v1` ត្រូវបានបដិសេធ។
+
+ការកំណត់ម៉ូដែលទទេអាចប្រើបានតែនៅពេល `/v1/models` ប្រកាសម៉ូដែលតែមួយគត់។
+ម៉ូដែលដែលបានប្រកាស មិនចាំបាច់មានន័យថាបានផ្ទុករួចទេ។ ប្រសិនបើមានម៉ូដែលច្រើនត្រូវបានប្រកាស
+សូមកំណត់ ID ដែលបានផ្ទុកពេញលេញ ជាជាងពឹងផ្អែកលើលំដាប់ក្នុងកាតាឡុក។
+
+សំណើប្រើ `temperature=0`កំណត់ដែនកំណត់លទ្ធផល 150 token អស់ពេលក្រោយ 120 វិនាទី និង
+មិនព្យាយាមឡើងវិញដោយស្វ័យប្រវត្តិទេ។ វាលសំណើ `max_tokens` នេះត្រូវបានកំណត់ដោយចេតនា៖ វា
+ត្រូវបានគាំទ្រដោយកិច្ចសន្យា REST របស់ Foundry Local ទោះបី OpenAI Java លែងណែនាំឱ្យប្រើ
+វាលនេះសម្រាប់ម៉ូដែល cloud ថ្មីៗក៏ដោយ។ អត្តសញ្ញាណម៉ូដែលមកពីការកំណត់រចនាសម្ព័ន្ធ ឬ
+ការស្វែងរក មិនមែនពីការអះអាងរបស់ម៉ូដែលអំពីខ្លួនវាទេ។
+
+## ការផ្ទៀងផ្ទាត់ផ្ទាល់
+
+នៅពេលម៉ាស៊ីនមេមូលដ្ឋានកំពុងដំណើរការ សូមដំណើរការតេស្តទាំងអស់ រួមទាំងតេស្តផ្ទាល់ដែលអាចបើកប្រើតាមជម្រើស។
+ជំនួសច្រករបស់ចំណុចបញ្ចប់ដោយតម្លៃដែលម៉ាស៊ីនមេរបស់អ្នកបានបង្ហាញ។ ដាក់សញ្ញាដកស្រង់ជុំវិញ
+លក្ខណៈសម្បត្តិ Maven ដែលមានចំណុច នៅក្នុង PowerShell៖
+
+```powershell
+mvn "-Dfoundry.local.live=true" "-Dfoundry.local.base-url=http://127.0.0.1:5273/v1" "-Dfoundry.local.model=qwen2.5-0.5b-instruct-generic-cpu:4" verify
 ```
-=== Foundry Local Demo ===
-Calling Foundry Local service...
-Sending message: Hello! Can you tell me what you are and what model you're running?
-Response from Foundry Local:
-Hello! I'm Phi, an AI developed by Microsoft. I can assist with a wide variety of 
-tasks including answering questions, helping with analysis, creative writing, coding, 
-and general conversation. How can I help you today?
-=========================
-```
-  
-## ជំហានបន្ទាប់
 
-សម្រាប់ឧទាហរណ៍បន្ថែម មើល [ជំពូក 04: ឧទាហរណ៍អនុវត្ត](../README.md)
+តេស្តផ្ទាល់ហៅ `Application.main`ផ្ដល់អង្គហេតុថា «រដ្ឋធានីនៃ
+ប្រទេសបារាំងគឺប៉ារីស» សួររកទីក្រុង ហើយបញ្ជាក់ថាអត្ថបទដែលបានបង្កើតពិតប្រាកដគឺ
+`Paris`។ វាពិនិត្យលទ្ធផលតាមន័យ មិនមែនត្រឹមតែស្ថានភាព HTTP ជោគជ័យទេ។
 
-## ដោះស្រាយបញ្ហា
+នេះជាការត្រួតពិនិត្យការរួមបញ្ចូល មិនមែនជាគោលសម្រាប់វាស់ភាពត្រឹមត្រូវទេ។ ក្នុងអំឡុងពេលផ្ទៀងផ្ទាត់
+ម៉ូដែល 0.5B នេះបានឆ្លើយសំណួរដាច់ដោយឡែក «2 + 2» ជាមួយ `3` តាមរយៈ Java និង REST ដោយផ្ទាល់។ កុំ
+ពឹងផ្អែកលើវាសម្រាប់ការគណនា ឬភាពត្រឹមត្រូវនៃការពិត ដោយគ្មានការផ្ទៀងផ្ទាត់ដោយឯករាជ្យ; ប្រើឧបករណ៍កំណត់ច្បាស់លាស់
+សម្រាប់ការគណនា។
 
-### គន្លឹះរួម
+## ការដោះស្រាយបញ្ហា
 
-**"Connection refused" ឬ "Service unavailable"**  
-- ពិនិត្យសេវាកម្ម៖ `foundry service status`  
-- ចាប់ផ្តើមឡើងវិញប្រសិនបើចាំបាច់៖ `foundry service restart`  
-- ផ្ទៀងផ្ទាត់ថាច្រកក្នុង `application.properties` ត្រូវនឹងការបញ្ចេញ `foundry service status`  
-- ធ្វើប្រាកដថា URL មាន `/v1` ចុងក្រោយ៖ `http://localhost:5273/v1`
+| រោគសញ្ញា | ពិនិត្យ |
+| --- | --- |
+| បដិសេធការតភ្ជាប់ | រង់ចាំសារបញ្ជាក់ថារួចរាល់; ប្រើច្រកដែលបានបង្ហាញ និង `/v1` ផ្លូវ។ |
+| បានប្រកាសម៉ូដែលច្រើន | កំណត់ `FOUNDRY_LOCAL_MODEL` ទៅជា ID ពេញលេញនៃម៉ូដែលដែលបានផ្ទុក។ |
+| បាត់ម៉ូដែល | ប្រើ `--list`ឬអនុញ្ញាតការទាញយកដោយជាក់លាក់តាមរយៈ `--download`. |
+| កម្មវិធីផ្ដល់ដំណើរការ GPU បរាជ័យ ឬជាប់គាំង | ប្រើម៉ូដែល CPU តូច។ ម៉ូដែល GPU ក្នុងឃ្លាំងសម្ងាត់នៅតែត្រូវការកម្មវិធីផ្ដល់ដំណើរការរបស់វា។ |
+| CLI នៅតែ `initializing` | អាន `foundry server logs --lines 80`; បញ្ឈប់ daemon ហើយប្រើកម្មវិធីជំនួយ SDK។ |
+| TLS របស់ NuGet/ការទាញយកបរាជ័យ | ដោះស្រាយការចូលប្រើបណ្ដាញ ឬប្រើជម្រើសបម្រុង Windows x64 ដែលបានផ្ទៀងផ្ទាត់ខាងលើ។ កុំបិទ TLS។ |
+| ច្រកកំពុងត្រូវបានប្រើ | ប្រើ `--port 0` ហើយកំណត់ Java ឱ្យប្រើចំណុចបញ្ចប់ដែលបានបង្ហាញ។ |
+| គ្មានជម្រើស ឬអត្ថបទទទេ | កម្មវិធីបរាជ័យដោយចេតនា; ពិនិត្យកំណត់ហេតុម៉ូដែល និង runtime។ |
 
-**"No model found" នៅពេលចាប់ផ្តើម**  
-- កម្មវិធីស្វ័យប្រមាណម៉ូដែល។ សូមធ្វើឲ្យមានម៉ូដែលមួយយ៉ាងតិចតួចបានផ្ទុក: `foundry service ps`  
-- ប្រសិនបើគ្មានម៉ូដែលបានផ្ទុក៖ `foundry model run phi-4-mini`  
-- ប្រសិនបើអ្នកបានផ្លាស់ប្ដូរឈ្មោះម៉ូដែលក្នុង `application.properties` សូមផ្ទៀងផ្ទាត់ឲ្យតម្រឹមនឹង `foundry model list`
+## កូដប្រភព និងឯកសារយោង
 
-**កំហុស "400 Bad Request"**  
-- ផ្ទៀងផ្ទាត់ base URL មាន `/v1`៖ `http://localhost:5273/v1`  
-- ត្រូវប្រាកដអ្នកប្រើ `maxCompletionTokens()` ក្នុងកូដ (ញឹកញាប់ធីត `maxTokens()` គឺហ៊ានលុបចោល)
-
-**កំហុសបំលែង Maven**  
-- ធ្វើឲ្យប្រាកដ Java 21 ឬខ្ពស់ទៀត៖ `java -version`  
-- សម្អាត និងសង់ឡើងវិញ៖ `mvn clean compile`  
-- ពិនិត្យការតភ្ជាប់អ៊ីនធើណិតសម្រាប់ទាញ dependencies
-
-**បញ្ហាការភ្ជាប់សេវាកម្ម**  
-- ប្រសិនបើអ្នកឃើញ `Request to local service failed` សូមរត់៖ `foundry service restart`  
-- ពិនិត្យម៉ូដែលផ្ទុក៖ `foundry service ps`  
-- មើលកំណត់ហេតុសេវាកម្ម៖ `foundry service diag`
+- [Application.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/Application.java): កម្មវិធីដំណើរការ Spring Boot តែមួយលើក។
+- [FoundryLocalService.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/FoundryLocalService.java): ការស្វែងរកដែលមានប្រភេទច្បាស់លាស់ និងការបញ្ចប់ការជជែកមូលដ្ឋាន។
+- [FoundryLocalServiceTest.java](../../../../04-PracticalSamples/foundrylocal/src/test/java/com/example/FoundryLocalServiceTest.java): ការធ្វើតេស្តកិច្ចសន្យា HTTP កម្មវិធីដំណើរការ និងការធ្វើតេស្តផ្ទាល់។
+- [start-foundry.mjs](../../../../04-PracticalSamples/foundrylocal/scripts/start-foundry.mjs): ម៉ាស៊ីនមេ REST របស់ SDK ផ្លូវការ ដែលមានការជ្រើសរើសម៉ូដែលក្នុងឃ្លាំងសម្ងាត់ និងការសម្អាត។
+- [install-foundry-runtime.ps1](../../../../04-PracticalSamples/foundrylocal/scripts/install-foundry-runtime.ps1): ជម្រើសបម្រុង runtime ដើម Windows x64 ដែលបានផ្ទៀងផ្ទាត់។
+- [application.properties](../../../../04-PracticalSamples/foundrylocal/src/main/resources/application.properties), [pom.xml](../../../../04-PracticalSamples/foundrylocal/pom.xml), និង [package.json](../../../../04-PracticalSamples/foundrylocal/package.json): ការកំណត់រចនាសម្ព័ន្ធ និង dependency។
+- [ការរួមបញ្ចូល REST របស់ Foundry Local](https://learn.microsoft.com/azure/foundry-local/how-to/how-to-integrate-with-inference-sdks).
+- [ការចេញផ្សាយ Foundry Local 2.0.1 និងកំណត់ចំណាំអំពីការផ្លាស់ប្ដូរ](https://github.com/microsoft/Foundry-Local/releases/tag/v2.0.1).
+- [ជំពូកទី 04៖ គំរូអនុវត្ត](../README.md).
 
 ---
 
 <!-- CO-OP TRANSLATOR DISCLAIMER START -->
-**បញ្ជាក់**៖  
-ឯកសារនេះត្រូវបានបកប្រែដោយប្រើសេវាបកប្រែ AI [Co-op Translator](https://github.com/Azure/co-op-translator)។ ខណៈពេលយើងខិតខំបំពេញភាពត្រឹមត្រូវ សូមជ្រាបថាការបកប្រែដោយស្វ័យប្រវត្តិក្នុងនេះអាចមានកំហុស ឬភាពមិនត្រឹមត្រូវខ្លះ។ ឯកសារដើមជាភាសារដែលមានដើមគួរត្រូវបានគេចាត់ទុកជាធនធានមានសុពាល់។ សម្រាប់ព័ត៌មានសំខាន់ៗ សូមផ្ដល់ការបកប្រែដោយមនុស្សអ្នកជំនាញ។ យើងមិនទទួលខុសត្រូវចំពោះការយល់ច្រឡំឬការបកស្រាយខុសពីការប្រើប្រាស់ការបកប្រែនេះទេ។
+**ការបដិសេធ**:
+ឯកសារនេះត្រូវបានបម្លែងភាសា ដោយប្រើសេវាបម្លែងភាសា AI [Co-op Translator](https://github.com/Azure/co-op-translator)។ ទោះយើងខ្ញុំមានក្តីប្រាថ្នាឱ្យបានច្បាស់លាស់ តែសូមយល់ដឹងថាការបម្លែងដោយស្វ័យប្រវត្តិក៏អាចមានកំហុសឬភាពមិនត្រឹមត្រូវ។ ឯកសារដើមជាភាសាទីតាំងគួរត្រូវបានគេប្រើជាប្រភពច្បាស់លាស់។ សម្រាប់ព័ត៌មានសំខាន់ៗ សូមណែនាំឱ្យប្រើប្រាស់ការប្រែដោយមនុស្សជំនាញ។ យើងខ្ញុំមិនទទួលខុសត្រូវចំពោះការយល់ច្រឡំ ឬការបកស្រាយខុសបន្ទាប់ពីការប្រើប្រាស់ការបម្លែងនេះនោះទេ។
 <!-- CO-OP TRANSLATOR DISCLAIMER END -->

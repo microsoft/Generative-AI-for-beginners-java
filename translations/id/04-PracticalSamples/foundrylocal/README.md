@@ -1,354 +1,230 @@
-# Panduan Foundry Local Spring Boot
+# Tutorial Spring Boot Foundry Local
 
-## Daftar Isi
+Jalankan model bahasa kecil di komputer Anda sendiri dan panggil endpoint
+REST yang kompatibel dengan OpenAI dari aplikasi konsol Java. Tidak ada deployment Azure, login Azure,
+kunci API cloud, atau inferensi cloud yang digunakan. **GPT-5.6 Luna hanya tersedia di Azure; jangan
+mengonfigurasikannya sebagai model Foundry Local.**
 
-- [Prasyarat](#prasyarat)
-- [Gambaran Proyek](#gambaran-proyek)
-- [Memahami Kode](#memahami-kode)
-  - [1. Konfigurasi Aplikasi (application.properties)](#1-konfigurasi-aplikasi-applicationproperties)
-  - [2. Kelas Aplikasi Utama (Application.java)](#2-kelas-aplikasi-utama-applicationjava)
-  - [3. Lapisan Layanan AI (FoundryLocalService.java)](#3-lapisan-layanan-ai-foundrylocalservicejava)
-  - [4. Dependensi Proyek (pom.xml)](#4-dependensi-proyek-pomxml)
-- [Cara Kerjanya Bersama](#cara-kerjanya-bersama)
-- [Mengatur Foundry Local](#mengatur-foundry-local)
-- [Menjalankan Aplikasi](#menjalankan-aplikasi)
-- [Output yang Diharapkan](#output-yang-diharapkan)
-- [Langkah Berikutnya](#langkah-berikutnya)
-- [Pemecahan Masalah](#pemecahan-masalah)
+## Versi dan prasyarat
 
+| Komponen | Versi |
+| --- | --- |
+| Java | 21 atau lebih baru |
+| Maven | 3.6.3 atau lebih baru |
+| Spring Boot | 4.1.1 |
+| OpenAI Java SDK | 4.63.1 |
+| Foundry Local SDK (server REST lokal) | 2.0.1 |
+| Node.js (server REST lokal) | 20 atau lebih baru |
+| Foundry Local CLI (rilis terpisah yang opsional) | pratinjau 0.10.3 |
 
-## Prasyarat
+Spring Boot mengelola versi Spring Framework, Jackson, JUnit, dan plugin Maven.
+Contoh ini menggunakan OpenAI Java SDK secara langsung, bukan Spring AI. Properti
+milestone Spring AI dan repositori lama yang tidak digunakan telah dihapus.
 
-Sebelum memulai panduan ini, pastikan Anda memiliki:
+Model starter yang direkomendasikan adalah **Qwen 2.5 0.5B**, varian CPU
+`qwen2.5-0.5b-instruct-generic-cpu:4` (sekitar 822 MB dalam katalog).
+Model ini tidak mengharuskan penggunaan penyedia eksekusi GPU. Model kecil lain yang didukung dan telah disimpan dalam cache
+dapat dipilih secara eksplisit. Instalasi model dan runtime memerlukan akses jaringan;
+prompt dan inferensi tetap lokal. Foundry Local mungkin tetap mengeluarkan diagnostik runtime minimal
+meskipun telemetri nonesensial dinonaktifkan.
 
-- **Java 21 atau lebih tinggi** terpasang di sistem Anda
-- **Maven 3.6+** untuk membangun proyek
-- **Foundry Local** terpasang dan berjalan
+Jalankan perintah berikut dari direktori contoh ini.
 
-### **Pasang Foundry Local:**
+## Bangun dan uji Java
 
-> **Catatan:** Foundry Local CLI tersedia hanya di **Windows** dan **macOS**. Linux didukung melalui [Foundry Local SDKs](https://github.com/microsoft/Foundry-Local) (Python, JavaScript, C#, Rust).
-
-```bash
-# Windows
-winget install Microsoft.FoundryLocal
-
-# macOS
-brew tap microsoft/foundrylocal
-brew install foundrylocal
+```powershell
+mvn clean verify
 ```
 
-Verifikasi pemasangan:
-```bash
+Pengujian kontrak HTTP memulai server loopback sementara dan menguji
+OpenAI Java SDK yang sebenarnya. Pengujian ini mencakup serialisasi permintaan, penemuan model, pemilihan model secara eksplisit,
+daftar model yang ambigu atau cacat, kegagalan HTTP, respons kosong, URL lokal saja,
+dan propagasi kegagalan baris perintah. Pengujian tidak memerlukan model atau
+akses jaringan selain untuk menginstal dependensi Maven. Pengujian langsung bersifat opsional.
+
+## Mulai model lokal
+
+### Disarankan: server SDK yang versinya dikunci
+
+Tidak ada SDK Java Foundry Local native. Helper Node.js kecil ini menyediakan
+server REST SDK resmi; aplikasi dan permintaan chat tetap menggunakan Java.
+
+Instal dependensi runtime yang versinya dikunci:
+
+```powershell
+npm ci
+```
+
+Jika Windows x64 tidak dapat mengakses NuGet selama instalasi native SDK, gunakan
+fallback yang disediakan. Fallback ini mengunduh arsip runtime GitHub resmi yang sesuai, memeriksa
+digest SHA-256 rilis tersebut, dan menempatkan DLL-nya di samping addon native. Fallback ini tidak
+menonaktifkan validasi TLS, memerlukan hak istimewa, atau mengubah kode sumber SDK.
+
+```powershell
+npm ci --ignore-scripts
+pwsh -File ./scripts/install-foundry-runtime.ps1
+```
+
+Tampilkan daftar model yang sudah tersimpan dalam cache di komputer ini:
+
+```powershell
+npm run start:foundry -- --list
+```
+
+Pada penggunaan pertama, izinkan pengunduhan model CPU kecil secara eksplisit:
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --download --port 5273
+```
+
+Pada penggunaan berikutnya, hilangkan `--download` agar hanya model yang tersimpan dalam cache yang digunakan:
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --port 5273
+```
+
+Helper ini mengutamakan model tersimpan dalam cache yang cocok, menerima alias atau ID varian yang tepat,
+dan menolak model yang tidak ditemukan kecuali `--download` disertakan. Helper hanya mendaftarkan
+penyedia eksekusi model terpilih jika diperlukan. Varian GPU yang tersimpan dalam cache mungkin
+tetap memerlukan paket penyedia eksekusi dan driver yang kompatibel.
+
+Jika port 5273 sedang digunakan, berikan `--port 0` untuk menggunakan port yang tersedia. Saat siap, helper akan mencetak
+`FOUNDRY_LOCAL_BASE_URL`, `FOUNDRY_LOCAL_MODEL` ID yang tepat, dan PID-nya.
+Gunakan endpoint yang dicetak di Java. Biarkan terminal ini tetap terbuka saat menjalankan Java;
+**Ctrl+C** menghentikan server REST dan membebaskan model.
+
+Cache default berada di `~/.foundry/cache/models`. Tetapkan `FOUNDRY_LOCAL_CACHE_DIR` untuk menggunakan cache lain yang
+sudah ada. Log dan status helper ditulis di direktori contoh ini. Hentikan helper sebelum menjalankan
+`target/foundry-local` jalankan `mvn clean`.
+
+### Opsional: Foundry Local CLI
+
+CLI dan SDK memiliki rilis terpisah: CLI **0.10.3** menyertakan SDK **1.2.4**;
+helper di atas menggunakan SDK **2.0.1**. Menginstal CLI terbaru tidak memasang SDK bahasa
+terbaru. Lihat [catatan rilis CLI](https://github.com/microsoft/Foundry-Local/releases/tag/cli-preview-0.10.3).
+
+Di Windows, gunakan perintah instalasi untuk pengguna saat ini jika CLI belum tersedia:
+
+```powershell
+winget install --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+```
+
+Atau perbarui instalasi yang sudah ada:
+
+```powershell
+winget upgrade --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
 foundry --version
 ```
 
-## Gambaran Proyek
+CLI 0.10.x menggantikan perintah lama `foundry service` dengan `foundry server`:
 
-Proyek ini terdiri dari empat komponen utama:
-
-1. **Application.java** - Titik masuk utama aplikasi Spring Boot
-2. **FoundryLocalService.java** - Lapisan layanan yang menangani komunikasi AI
-3. **application.properties** - Konfigurasi untuk koneksi Foundry Local
-4. **pom.xml** - Dependensi Maven dan konfigurasi proyek
-
-## Memahami Kode
-
-### 1. Konfigurasi Aplikasi (application.properties)
-
-**Berkas:** `src/main/resources/application.properties`
-
-```properties
-foundry.local.base-url=http://localhost:5273/v1
-# foundry.local.model is auto-detected from Foundry Local. Set it here to override:
-# foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
+```powershell
+foundry server start --port 5273
+foundry cache list
+foundry model load qwen2.5-0.5b-instruct-generic-cpu:4
+foundry server status --output json
 ```
 
-**Fungsi ini:**
-- **base-url**: Menentukan lokasi Foundry Local berjalan, termasuk jalur `/v1` untuk kompatibilitas API OpenAI. Port default adalah `5273`. Jika porta berbeda, cek dengan `foundry service status`.
-- **model** (opsional): Menamai model AI yang digunakan untuk generasi teks. **Secara default, aplikasi mendeteksi model secara otomatis** dengan memanggil endpoint Foundry Local `/v1/models` saat startup, jadi Anda tidak perlu mengaturnya. Anda tetap dapat mengaturnya secara eksplisit untuk menimpa auto-detect jika perlu.
+`model load` memerlukan model yang sudah diunduh. Periksa `foundry model --help` untuk melihat perintah
+pengunduhan. Gunakan endpoint sebenarnya dari keluaran status; jika tidak, CLI
+menggunakan port yang ditetapkan secara otomatis. Jangan jalankan CLI dan helper SDK
+pada port yang sama. Setelah selesai:
 
-**Konsep penting:** Spring Boot secara otomatis memuat properti ini dan membuatnya tersedia untuk aplikasi Anda menggunakan anotasi `@Value`.
-
-### 2. Kelas Aplikasi Utama (Application.java)
-
-**Berkas:** `src/main/java/com/example/Application.java`
-
-```java
-@SpringBootApplication
-public class Application {
-    public static void main(String[] args) {
-        SpringApplication app = new SpringApplication(Application.class);
-        app.setWebApplicationType(WebApplicationType.NONE);  // Tidak perlu server web
-        app.run(args);
-    }
+```powershell
+foundry server stop
 ```
 
-**Fungsi ini:**
-- `@SpringBootApplication` mengaktifkan konfigurasi otomatis Spring Boot
-- `WebApplicationType.NONE` memberi tahu Spring ini adalah aplikasi baris perintah, bukan server web
-- Metode utama memulai aplikasi Spring
+## Jalankan aplikasi Java
 
-**Demo Runner:**
-```java
-@Bean
-public CommandLineRunner foundryLocalRunner(FoundryLocalService foundryLocalService) {
-    return args -> {
-        System.out.println("=== Foundry Local Demo ===");
-        System.out.println("Calling Foundry Local service...");
-        
-        String testMessage = "Hello! Can you tell me what you are and what model you're running?";
-        System.out.println("Sending message: " + testMessage);
-        
-        String response = foundryLocalService.chat(testMessage);
-        System.out.println("Response from Foundry Local:");
-        System.out.println(response);
-        System.out.println("=========================");
-    };
-}
-```
+Di terminal kedua, tetapkan endpoint dan ID model persis seperti yang dicetak oleh server Anda:
 
-**Fungsi ini:**
-- `@Bean` membuat komponen yang dikelola Spring
-- `CommandLineRunner` menjalankan kode setelah Spring Boot dimulai
-- `foundryLocalService` secara otomatis disuntikkan oleh Spring (dependency injection)
-- Mengirim pesan uji ke AI dan menampilkan responsnya
-
-### 3. Lapisan Layanan AI (FoundryLocalService.java)
-
-**Berkas:** `src/main/java/com/example/FoundryLocalService.java`
-
-#### Injeksi Konfigurasi:
-```java
-@Service
-public class FoundryLocalService {
-    
-    @Value("${foundry.local.base-url:http://localhost:5273/v1}")
-    private String baseUrl;
-    
-    @Value("${foundry.local.model:}")
-    private String model;    // Terdeksi otomatis jika kosong
-```
-
-**Fungsi ini:**
-- `@Service` memberi tahu Spring bahwa kelas ini menyediakan logika bisnis
-- `@Value` menyuntikkan nilai konfigurasi dari application.properties
-- Model defaultnya kosong, yang memicu **auto-detection** dari Foundry Local saat startup. Artinya aplikasi bekerja dengan model apapun yang dimuat di Foundry Local tanpa konfigurasi manual.
-
-#### Inisialisasi Klien:
-```java
-@PostConstruct
-public void init() {
-    // Deteksi model secara otomatis dari Foundry Lokal jika tidak dikonfigurasi secara eksplisit
-    if (model == null || model.isBlank()) {
-        model = detectModel();
-    }
-
-    this.openAIClient = OpenAIOkHttpClient.builder()
-            .baseUrl(baseUrl)                // URL dasar sudah termasuk /v1 dari konfigurasi
-            .apiKey("not-needed")            // Server lokal tidak memerlukan kunci API nyata
-            .build();
-}
-```
-
-**Fungsi ini:**
-- `@PostConstruct` menjalankan metode ini setelah Spring membuat layanan
-- Jika tidak ada model yang dikonfigurasi, ia memanggil endpoint `/v1/models` Foundry Local dan memilih model pertama yang tersedia
-- Membuat klien OpenAI yang mengarah ke instance Foundry Local Anda
-- Base URL dari `application.properties` sudah termasuk `/v1` untuk kompatibilitas API OpenAI
-- Kunci API disetel ke "not-needed" karena pengembangan lokal tidak memerlukan autentikasi
-
-#### Metode Chat:
-```java
-public String chat(String message) {
-    try {
-        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
-                .model(model)                    // Model AI mana yang akan digunakan
-                .addUserMessage(message)         // Pertanyaan/perintah Anda
-                .maxCompletionTokens(150)        // Batasi panjang respons
-                .temperature(0.7)                // Kontrol kreativitas (0.0-1.0)
-                .build();
-        
-        ChatCompletion chatCompletion = openAIClient.chat().completions().create(params);
-        
-        // Ekstrak respons AI dari hasil API
-        if (chatCompletion.choices() != null && !chatCompletion.choices().isEmpty()) {
-            return chatCompletion.choices().get(0).message().content().orElse("No response found");
-        }
-        
-        return "No response content found";
-    } catch (Exception e) {
-        throw new RuntimeException("Error calling chat completion: " + e.getMessage(), e);
-    }
-}
-```
-
-**Fungsi ini:**
-- **ChatCompletionCreateParams**: Mengonfigurasi permintaan AI
-  - `model`: Menentukan model AI mana yang digunakan (harus cocok dengan ID tepat dari `foundry model list`)
-  - `addUserMessage`: Menambahkan pesan Anda ke obrolan
-  - `maxCompletionTokens`: Membatasi panjang respons (menghemat sumber daya)
-  - `temperature`: Mengontrol kekacauan/randomness (0.0 = deterministik, 1.0 = kreatif)
-- **Pemanggilan API**: Mengirim permintaan ke Foundry Local
-- **Penanganan Respons**: Mengekstrak teks respons AI dengan aman
-- **Penanganan Kesalahan**: Membungkus pengecualian dengan pesan kesalahan yang membantu
-
-### 4. Dependensi Proyek (pom.xml)
-
-**Dependensi Utama:**
-
-```xml
-<!-- Spring Boot - Application framework -->
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter</artifactId>
-    <version>${spring-boot.version}</version>
-</dependency>
-
-<!-- OpenAI Java SDK - For AI API calls -->
-<dependency>
-    <groupId>com.openai</groupId>
-    <artifactId>openai-java</artifactId>
-    <version>2.12.0</version>
-</dependency>
-
-<!-- Jackson - JSON processing -->
-<dependency>
-    <groupId>com.fasterxml.jackson.core</groupId>
-    <artifactId>jackson-databind</artifactId>
-    <version>2.17.0</version>
-</dependency>
-```
-
-**Fungsi ini:**
-- **spring-boot-starter**: Menyediakan fungsi inti Spring Boot
-- **openai-java**: SDK resmi OpenAI Java untuk komunikasi API
-- **jackson-databind**: Menangani serialisasi/deserialisasi JSON untuk pemanggilan API
-
-## Cara Kerjanya Bersama
-
-Berikut alur lengkap ketika Anda menjalankan aplikasi:
-
-1. **Startup**: Spring Boot mulai dan membaca `application.properties`
-2. **Pembuatan Layanan**: Spring membuat `FoundryLocalService` dan menyuntikkan nilai konfigurasi
-3. **Deteksi Model**: Jika tidak ada model yang dikonfigurasi, layanan memanggil endpoint `/v1/models` Foundry Local dan menggunakan model pertama yang tersedia secara otomatis
-4. **Pengaturan Klien**: `@PostConstruct` menginisialisasi klien OpenAI untuk terhubung ke Foundry Local
-5. **Eksekusi Demo**: `CommandLineRunner` berjalan setelah startup
-6. **Panggilan AI**: Demo memanggil `foundryLocalService.chat()` dengan pesan uji
-7. **Permintaan API**: Layanan membangun dan mengirim permintaan kompatibel OpenAI ke Foundry Local
-8. **Pemrosesan Respons**: Layanan mengekstrak dan mengembalikan respons AI
-9. **Tampilan**: Aplikasi mencetak respons dan keluar
-
-## Mengatur Foundry Local
-
-1. **Pasang Foundry Local** menggunakan instruksi pada bagian [Prasyarat](#prasyarat).
-
-2. **Mulai layanan** (jika belum berjalan):
-   ```bash
-   foundry service start
-   ```
-
-3. **Periksa status layanan** untuk memastikan berjalan dan catat portnya:
-   ```bash
-   foundry service status
-   ```
-
-4. **Unduh dan jalankan model** (mengunduh pada kali pertama, disimpan cache untuk penggunaan berikutnya):
-   ```bash
-   foundry model run phi-4-mini
-   ```
-   Ini membuka sesi obrolan interaktif. Anda dapat keluar dengan `Ctrl+C`. Model tetap dimuat di layanan.
-
-   > **Tips:** Jalankan `foundry model list` untuk melihat semua model yang tersedia. Ganti `phi-4-mini` dengan alias apapun dari katalog (misal, `qwen2.5-0.5b` untuk model lebih kecil/cepat).
-
-5. **Verifikasi model telah dimuat:**
-   ```bash
-   foundry service ps
-   ```
-
-6. **Perbarui `application.properties`** jika perlu:
-   - `base-url` default (`http://localhost:5273/v1`) sesuai dengan port CLI standar. Update hanya jika `foundry service status` menunjukkan port berbeda.
-   - Model **dideteksi otomatis** saat startup — tidak perlu konfigurasi.
-
-   ```properties
-   foundry.local.base-url=http://localhost:5273/v1
-   # Model is auto-detected. Uncomment below to override:
-   # foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
-   ```
-
-## Menjalankan Aplikasi
-
-### Langkah 1: Pastikan model telah dimuat di Foundry Local
-```bash
-foundry service ps
-```
-Jika tidak ada model yang terdaftar, muat salah satu:
-```bash
-foundry model run phi-4-mini
-```
-
-### Langkah 2: Bangun dan Jalankan Aplikasi
-Di terminal lain:
-```bash
-cd 04-PracticalSamples/foundrylocal
+```powershell
+$env:FOUNDRY_LOCAL_BASE_URL = "http://127.0.0.1:5273/v1"
+$env:FOUNDRY_LOCAL_MODEL = "qwen2.5-0.5b-instruct-generic-cpu:4"
 mvn spring-boot:run
 ```
 
-Atau bangun dan jalankan sebagai JAR:
-```bash
-mvn clean package
+Atau jalankan aplikasi yang telah dipaketkan:
+
+```powershell
 java -jar target/foundry-local-spring-boot-0.0.1-SNAPSHOT.jar
 ```
 
-## Output yang Diharapkan
+Satu-satunya entry point Java adalah `com.example.Application`. Program ini mencetak endpoint yang dipilih,
+ID model sebenarnya, prompt, dan respons yang dihasilkan, lalu menutup konteks Spring
+serta klien HTTP-nya. Inferensi yang gagal atau teks respons yang tidak tersedia akan menghasilkan
+status keluar gagal, bukan placeholder yang tampak seperti keberhasilan.
 
+### Konfigurasi
+
+| Variabel lingkungan | Default | Tujuan |
+| --- | --- | --- |
+| `FOUNDRY_LOCAL_BASE_URL` | `http://127.0.0.1:5273/v1` | Endpoint HTTP loopback, termasuk `/v1` |
+| `FOUNDRY_LOCAL_MODEL` | Kosong | ID model persis; jika tidak, pilih satu-satunya model yang diumumkan |
+| `FOUNDRY_LOCAL_PROMPT` | Pertanyaan satu kalimat tentang model lokal | Prompt yang dikirim oleh runner konsol |
+
+Argumen Spring yang setara adalah `--foundry.local.base-url=...`,
+`--foundry.local.model=...`, dan `--foundry.local.prompt=...`.
+Hanya endpoint HTTP loopback yang diterima. Endpoint cloud/jarak jauh, kredensial tertanam,
+string kueri, dan path tanpa `/v1` akan ditolak.
+
+Pengaturan model kosong hanya berfungsi jika `/v1/models` mengumumkan tepat satu model.
+Model yang diumumkan belum tentu sudah dimuat. Jika beberapa model diumumkan,
+tetapkan ID persis model yang dimuat alih-alih mengandalkan urutan katalog.
+
+Permintaan menggunakan `temperature=0`, batas keluaran 150 token, batas waktu 120 detik, dan
+tanpa percobaan ulang otomatis. Kolom permintaan `max_tokens` disengaja: kolom ini
+didukung oleh kontrak REST Foundry Local, meskipun OpenAI Java sudah tidak merekomendasikan
+kolom tersebut untuk model cloud yang lebih baru. Identitas model berasal dari konfigurasi atau
+penemuan, bukan dari klaim model tentang dirinya sendiri.
+
+## Validasi langsung
+
+Dengan server lokal berjalan, jalankan semua pengujian, termasuk pengujian langsung opsional.
+Ganti port endpoint dengan nilai yang dicetak oleh server Anda. Beri tanda kutip pada properti Maven bertitik
+di PowerShell:
+
+```powershell
+mvn "-Dfoundry.local.live=true" "-Dfoundry.local.base-url=http://127.0.0.1:5273/v1" "-Dfoundry.local.model=qwen2.5-0.5b-instruct-generic-cpu:4" verify
 ```
-=== Foundry Local Demo ===
-Calling Foundry Local service...
-Sending message: Hello! Can you tell me what you are and what model you're running?
-Response from Foundry Local:
-Hello! I'm Phi, an AI developed by Microsoft. I can assist with a wide variety of 
-tasks including answering questions, helping with analysis, creative writing, coding, 
-and general conversation. How can I help you today?
-=========================
-```
 
-## Langkah Berikutnya
+Pengujian langsung memanggil `Application.main`, memberikan fakta "Ibu kota
+Prancis adalah Paris," menanyakan nama kotanya, dan memastikan teks yang dihasilkan benar-benar
+`Paris`. Pengujian ini memeriksa hasil semantik, bukan sekadar status HTTP yang berhasil.
 
-Untuk contoh lebih lanjut, lihat [Bab 04: Contoh praktis](../README.md)
+Ini adalah pemeriksaan integrasi, bukan tolok ukur akurasi. Saat validasi, model
+0.5B ini menjawab prompt terpisah "2 + 2" dengan `3` melalui Java maupun REST
+secara langsung. Jangan mengandalkannya untuk aritmetika atau akurasi faktual tanpa
+verifikasi independen; gunakan alat deterministik untuk perhitungan.
 
-## Pemecahan Masalah
+## Pemecahan masalah
 
-### Masalah Umum
+| Gejala | Pemeriksaan |
+| --- | --- |
+| Koneksi ditolak | Tunggu pesan siap; gunakan port dan `/v1` path yang dicetak. |
+| Beberapa model diumumkan | Tetapkan `FOUNDRY_LOCAL_MODEL` ke ID persis model yang dimuat. |
+| Model tidak ditemukan | Gunakan `--list`, atau izinkan pengunduhan secara eksplisit dengan `--download`. |
+| Penyedia GPU gagal atau macet | Gunakan model CPU kecil. Model GPU yang tersimpan dalam cache tetap memerlukan penyedianya. |
+| CLI masih `initializing` | Baca `foundry server logs --lines 80`; hentikan daemon dan gunakan helper SDK. |
+| TLS NuGet/pengunduhan gagal | Perbaiki akses jaringan atau gunakan fallback Windows x64 terverifikasi di atas. Jangan nonaktifkan TLS. |
+| Port sedang digunakan | Gunakan `--port 0` dan konfigurasikan Java dengan endpoint yang dicetak. |
+| Tidak ada pilihan atau teks kosong | Aplikasi sengaja gagal; periksa log model dan runtime. |
 
-**"Connection refused" atau "Service unavailable"**
-- Periksa layanan: `foundry service status`
-- Mulai ulang jika perlu: `foundry service restart`
-- Pastikan port di `application.properties` sesuai dengan output `foundry service status`
-- Pastikan URL berakhiran `/v1`: `http://localhost:5273/v1`
+## Sumber dan referensi
 
-**"No model found" saat startup**
-- Aplikasi otomatis mendeteksi model. Pastikan setidaknya satu model terpasang: `foundry service ps`
-- Jika tidak ada model yang terpasang: `foundry model run phi-4-mini`
-- Jika Anda mengubah nama model di `application.properties`, pastikan cocok dengan `foundry model list`
-
-**Error "400 Bad Request"**
-- Pastikan base URL menyertakan `/v1`: `http://localhost:5273/v1`
-- Pastikan Anda menggunakan `maxCompletionTokens()` dalam kode (bukan `maxTokens()` yang usang)
-
-**Error kompilasi Maven**
-- Pastikan Java 21 atau lebih tinggi: `java -version`
-- Bersihkan dan bangun ulang: `mvn clean compile`
-- Cek koneksi internet untuk mengunduh dependensi
-
-**Masalah koneksi layanan**
-- Jika muncul `Request to local service failed`, jalankan: `foundry service restart`
-- Periksa model terpasang: `foundry service ps`
-- Lihat log layanan: `foundry service diag`
+- [Application.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/Application.java): runner Spring Boot sekali jalan.
+- [FoundryLocalService.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/FoundryLocalService.java): penemuan bertipe dan penyelesaian chat lokal.
+- [FoundryLocalServiceTest.java](../../../../04-PracticalSamples/foundrylocal/src/test/java/com/example/FoundryLocalServiceTest.java): kontrak HTTP, runner, dan pengujian langsung.
+- [start-foundry.mjs](../../../../04-PracticalSamples/foundrylocal/scripts/start-foundry.mjs): server REST SDK resmi dengan pemilihan model dalam cache dan pembersihan.
+- [install-foundry-runtime.ps1](../../../../04-PracticalSamples/foundrylocal/scripts/install-foundry-runtime.ps1): fallback runtime native Windows x64 terverifikasi.
+- [application.properties](../../../../04-PracticalSamples/foundrylocal/src/main/resources/application.properties), [pom.xml](../../../../04-PracticalSamples/foundrylocal/pom.xml), dan [package.json](../../../../04-PracticalSamples/foundrylocal/package.json): konfigurasi dan dependensi.
+- [Integrasi REST Foundry Local](https://learn.microsoft.com/azure/foundry-local/how-to/how-to-integrate-with-inference-sdks).
+- [Rilis Foundry Local 2.0.1 dan catatan migrasi](https://github.com/microsoft/Foundry-Local/releases/tag/v2.0.1).
+- [Bab 04: Contoh praktis](../README.md).
 
 ---
 
 <!-- CO-OP TRANSLATOR DISCLAIMER START -->
-**Penafian**:  
-Dokumen ini telah diterjemahkan menggunakan layanan terjemahan AI [Co-op Translator](https://github.com/Azure/co-op-translator). Meskipun kami berusaha untuk memberikan terjemahan yang akurat, harap diingat bahwa terjemahan otomatis dapat mengandung kesalahan atau ketidakakuratan. Dokumen asli dalam bahasa aslinya harus dianggap sebagai sumber yang sahih. Untuk informasi penting, disarankan menggunakan terjemahan profesional oleh manusia. Kami tidak bertanggung jawab atas kesalahpahaman atau kesalahan interpretasi yang timbul dari penggunaan terjemahan ini.
+**Penafian**:
+Dokumen ini telah diterjemahkan menggunakan layanan terjemahan AI [Co-op Translator](https://github.com/Azure/co-op-translator). Meskipun kami berupaya untuk mencapai akurasi, harap diketahui bahwa terjemahan otomatis mungkin mengandung kesalahan atau ketidakakuratan. Dokumen asli dalam bahasa aslinya harus dianggap sebagai sumber yang sah. Untuk informasi penting, disarankan menggunakan terjemahan profesional oleh manusia. Kami tidak bertanggung jawab atas kesalahpahaman atau penafsiran yang keliru yang timbul dari penggunaan terjemahan ini.
 <!-- CO-OP TRANSLATOR DISCLAIMER END -->

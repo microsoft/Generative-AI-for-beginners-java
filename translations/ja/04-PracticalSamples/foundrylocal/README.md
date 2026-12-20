@@ -1,360 +1,230 @@
 # Foundry Local Spring Boot チュートリアル
 
-## 目次
+小型言語モデルを自分のマシン上で実行し、OpenAI互換の
+RESTエンドポイントをJavaコンソールアプリケーションから呼び出します。Azureへのデプロイ、Azureへのサインイン、
+クラウドAPIキー、クラウドでの推論は必要ありません。 **GPT-5.6 LunaはAzure専用です。
+Foundry Localモデルとして構成しないでください.**
 
-- [前提条件](#前提条件)
-- [プロジェクト概要](#プロジェクト概要)
-- [コードの理解](#コードの理解)
-  - [1. アプリケーション設定 (application.properties)](#1-アプリケーション設定-applicationproperties)
-  - [2. メインアプリケーションクラス (Application.java)](#2-メインアプリケーションクラス-applicationjava)
-  - [3. AIサービスレイヤー (FoundryLocalService.java)](#3-aiサービスレイヤー-foundrylocalservicejava)
-  - [4. プロジェクト依存関係 (pom.xml)](#4-プロジェクト依存関係-pomxml)
-- [動作の全体像](#動作の全体像)
-- [Foundry Local のセットアップ](#foundry-local-のセットアップ)
-- [アプリケーションの実行](#アプリケーションの実行)
-- [期待される出力](#期待される出力)
-- [次のステップ](#次のステップ)
-- [トラブルシューティング](#トラブルシューティング)
+## バージョンと前提条件
 
+| コンポーネント | バージョン |
+| --- | --- |
+| Java | 21以降 |
+| Maven | 3.6.3以降 |
+| Spring Boot | 4.1.1 |
+| OpenAI Java SDK | 4.63.1 |
+| Foundry Local SDK (ローカルRESTサーバー) | 2.0.1 |
+| Node.js (ローカルRESTサーバー) | 20以降 |
+| Foundry Local CLI (任意、別リリース) | 0.10.3 プレビュー |
 
-## 前提条件
+Spring BootはSpring Framework、Jackson、JUnit、Mavenプラグインのバージョンを管理します。
+この例ではSpring AIではなく、OpenAI Java SDKを直接使用します。以前使用されていた
+未使用のSpring AIマイルストーンプロパティとリポジトリは削除されています。
 
-このチュートリアルを始める前に、以下を確認してください：
+推奨されるスターターモデルは **Qwen 2.5 0.5B**, CPU版
+`qwen2.5-0.5b-instruct-generic-cpu:4` (カタログ上で約822 MB).
+GPU実行プロバイダーが不要です。サポート対象で、キャッシュ済みの他の小型モデルも
+明示的に選択できます。モデルとランタイムのインストールにはネットワークアクセスが必要ですが、
+プロンプトと推論はローカルに留まります。不要なテレメトリを無効にしていても、Foundry Localは
+最小限のランタイム診断情報を出力する場合があります。
 
-- システムに **Java 21以上** がインストールされていること
-- プロジェクトをビルドするための **Maven 3.6以上**
-- **Foundry Local** がインストールされ、起動していること
+このサンプルのディレクトリから次のコマンドを実行してください。
 
-### **Foundry Local のインストール:**
+## Javaのビルドとテスト
 
-> **注意:** Foundry Local CLI は **Windows** と **macOS** のみ対応しています。Linux は [Foundry Local SDKs](https://github.com/microsoft/Foundry-Local)（Python、JavaScript、C#、Rust）経由でサポートされています。
-
-```bash
-# ウィンドウズ
-winget install Microsoft.FoundryLocal
-
-# macOS
-brew tap microsoft/foundrylocal
-brew install foundrylocal
+```powershell
+mvn clean verify
 ```
 
-インストールを確認:
-```bash
+HTTPコントラクトテストでは、一時的なループバックサーバーを起動し、実際の
+OpenAI Java SDKを使用します。リクエストのシリアライズ、モデルの検出、モデルの明示的な
+選択、曖昧または不正なモデル一覧、HTTPエラー、空の応答、ローカル限定URL、
+コマンドラインでのエラー伝播を検証します。モデルは不要で、
+Maven依存関係のインストール以外にネットワークアクセスも必要ありません。ライブテストはオプトインです。
+
+## ローカルモデルを起動する
+
+### 推奨：バージョンを固定したSDKサーバー
+
+Foundry LocalのネイティブJava SDKはありません。小さなNode.jsヘルパーが
+公式SDKのRESTサーバーをホストします。アプリケーションとチャットリクエストはJavaのままです。
+
+バージョンを固定したランタイム依存関係をインストールします。
+
+```powershell
+npm ci
+```
+
+Windows x64でSDKのネイティブインストール時にNuGetへ接続できない場合は、付属の
+フォールバックを使用してください。対応する公式GitHubランタイムアーカイブをダウンロードし、
+リリースのSHA-256ダイジェストを検証して、ネイティブアドオンの隣にDLLを配置します。
+TLS検証を無効にしたり、昇格した権限を要求したり、SDKソースを変更したりすることはありません。
+
+```powershell
+npm ci --ignore-scripts
+pwsh -File ./scripts/install-foundry-runtime.ps1
+```
+
+このマシンにすでにキャッシュされているモデルを一覧表示します。
+
+```powershell
+npm run start:foundry -- --list
+```
+
+初回実行時は、小型CPUモデルのダウンロードを明示的に許可してください。
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --download --port 5273
+```
+
+次回以降の実行では、 `--download` を省略して、キャッシュ済みのモデルを必須にします。
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --port 5273
+```
+
+ヘルパーは一致するキャッシュ済みモデルを優先し、エイリアスまたは正確なバリアントIDを受け付けます。
+また、`--download` が指定されていない場合、モデルが見つからなければ処理を拒否し、登録するのは
+選択したモデルの実行プロバイダーのみを登録します。キャッシュ済みのGPUバリアントには、
+互換性のある実行プロバイダーパッケージとドライバーが必要な場合があります。
+
+ポート5273が使用中の場合は、 `--port 0` 利用可能なポートを指定してください。ヘルパーは準備が整うと
+`FOUNDRY_LOCAL_BASE_URL`、正確な `FOUNDRY_LOCAL_MODEL` IDとPIDを出力します。
+出力されたエンドポイントをJavaで使用します。Javaの実行中はこのターミナルを開いたままにしてください。
+**Ctrl+C** を押すとRESTサーバーが停止し、モデルが解放されます。
+
+デフォルトのキャッシュは `~/.foundry/cache/models`です。 `FOUNDRY_LOCAL_CACHE_DIR` を設定すると、
+別の既存キャッシュを使用できます。ログとヘルパーの状態は、このサンプルの
+`target/foundry-local` ディレクトリに書き込まれます。実行前にヘルパーを停止してください。 `mvn clean`.
+
+### 任意：Foundry Local CLI
+
+CLIとSDKは別々のリリースです。CLI **0.10.3** にはSDKがバンドルされています。 **1.2.4**;
+上記のヘルパーはSDK **2.0.1**. を使用します。最新のCLIをインストールしても、
+最新の言語SDKはインストールされません。 [CLIのリリースノートを参照してください](https://github.com/microsoft/Foundry-Local/releases/tag/cli-preview-0.10.3).
+
+WindowsでCLIが見つからない場合は、ユーザーごとのインストールコマンドを使用してください。
+
+```powershell
+winget install --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+```
+
+または、既存のインストールをアップグレードします。
+
+```powershell
+winget upgrade --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
 foundry --version
 ```
 
+CLI 0.10.xでは、以前の `foundry service` コマンドが置き換えられています。 `foundry server`:
 
-## プロジェクト概要
-
-このプロジェクトは以下の4つの主要コンポーネントで構成されています：
-
-1. **Application.java** - メインの Spring Boot アプリケーションエントリーポイント
-2. **FoundryLocalService.java** - AI通信を処理するサービス層
-3. **application.properties** - Foundry Local 接続の設定
-4. **pom.xml** - Maven 依存関係およびプロジェクト設定
-
-## コードの理解
-
-### 1. アプリケーション設定 (application.properties)
-
-**ファイル:** `src/main/resources/application.properties`
-
-```properties
-foundry.local.base-url=http://localhost:5273/v1
-# foundry.local.model is auto-detected from Foundry Local. Set it here to override:
-# foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
+```powershell
+foundry server start --port 5273
+foundry cache list
+foundry model load qwen2.5-0.5b-instruct-generic-cpu:4
+foundry server status --output json
 ```
 
-**内容説明:**
-- **base-url**: Foundry Local が動作する場所を指定し、OpenAI API互換のために `/v1` パスを含みます。デフォルトのポートは `5273` です。ポートが異なる場合は、`foundry service status` で確認してください。
-- **model** (オプション): テキスト生成に使用するAIモデル名を指定します。**デフォルトでは、アプリケーションは起動時に Foundry Local の `/v1/models` エンドポイントをクエリしてモデルを自動検出するため、設定不要です。** 明示的に設定することで自動検出を上書きできます。
+`model load` にはダウンロード済みのモデルが必要です。 `foundry model --help` ダウンロードコマンドについては
+ダウンロード コマンドのみです。ステータス出力に表示される実際のエンドポイントを使用してください。そうしないと、CLI は
+ポートが自動的に割り当てられます。CLIとSDKヘルパーを同じポートで起動しないでください。
+終了したら、次を実行します。
 
-**重要ポイント:** Spring Boot はこれらのプロパティを自動で読み込み、`@Value` アノテーションでアプリケーションに提供します。
-
-### 2. メインアプリケーションクラス (Application.java)
-
-**ファイル:** `src/main/java/com/example/Application.java`
-
-```java
-@SpringBootApplication
-public class Application {
-    public static void main(String[] args) {
-        SpringApplication app = new SpringApplication(Application.class);
-        app.setWebApplicationType(WebApplicationType.NONE);  // ウェブサーバーは不要です
-        app.run(args);
-    }
+```powershell
+foundry server stop
 ```
 
-**内容説明:**
-- `@SpringBootApplication` は Spring Boot の自動設定を有効化
-- `WebApplicationType.NONE` はWebサーバーではなくコマンドラインアプリであることを示す
-- mainメソッドは Spring アプリケーションを起動する
+## Javaアプリケーションを実行する
 
-**デモランナー:**
-```java
-@Bean
-public CommandLineRunner foundryLocalRunner(FoundryLocalService foundryLocalService) {
-    return args -> {
-        System.out.println("=== Foundry Local Demo ===");
-        System.out.println("Calling Foundry Local service...");
-        
-        String testMessage = "Hello! Can you tell me what you are and what model you're running?";
-        System.out.println("Sending message: " + testMessage);
-        
-        String response = foundryLocalService.chat(testMessage);
-        System.out.println("Response from Foundry Local:");
-        System.out.println(response);
-        System.out.println("=========================");
-    };
-}
-```
+別のターミナルで、サーバーが出力したエンドポイントと正確なモデルIDを設定します。
 
-**内容説明:**
-- `@Bean` は Spring が管理するコンポーネントを作成
-- `CommandLineRunner` は Spring Boot 起動後にコードを実行
-- `foundryLocalService` は Spring によって自動的に注入される（DI）
-- AIにテストメッセージを送信し、応答を表示する
-
-### 3. AIサービスレイヤー (FoundryLocalService.java)
-
-**ファイル:** `src/main/java/com/example/FoundryLocalService.java`
-
-#### 設定値の注入:
-```java
-@Service
-public class FoundryLocalService {
-    
-    @Value("${foundry.local.base-url:http://localhost:5273/v1}")
-    private String baseUrl;
-    
-    @Value("${foundry.local.model:}")
-    private String model;    // 空の場合は自動検出
-```
-
-**内容説明:**
-- `@Service` はこのクラスがビジネスロジックを提供するサービスであることをSpringに示す
-- `@Value` は `application.properties` から設定値を注入
-- modelは空文字列がデフォルトで、これにより起動時にFoundry Localが自動検出を行う。これにより、Foundry Local にロードされている任意のモデルで動作可能です。
-
-#### クライアント初期化:
-```java
-@PostConstruct
-public void init() {
-    // 明示的に設定されていない場合はFoundry Localからモデルを自動検出する
-    if (model == null || model.isBlank()) {
-        model = detectModel();
-    }
-
-    this.openAIClient = OpenAIOkHttpClient.builder()
-            .baseUrl(baseUrl)                // ベースURLには設定から既に/v1が含まれている
-            .apiKey("not-needed")            // ローカルサーバーは実際のAPIキーを必要としない
-            .build();
-}
-```
-
-**内容説明:**
-- `@PostConstruct` はSpringがサービスを作成後にこのメソッドを実行
-- モデルが設定されていなければ、Foundry Localの `/v1/models` エンドポイントを照会し、最初にロードされたモデルを選択
-- OpenAIクライアントをローカルFoundry Localに接続するように作成
-- `application.properties` の base URL は既に OpenAI API互換の `/v1` を含む
-- APIキーはローカル開発なので "not-needed" に設定
-
-#### チャットメソッド:
-```java
-public String chat(String message) {
-    try {
-        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
-                .model(model)                    // 使用するAIモデル
-                .addUserMessage(message)         // あなたの質問／プロンプト
-                .maxCompletionTokens(150)        // 応答の長さを制限
-                .temperature(0.7)                // 創造性の制御（0.0-1.0）
-                .build();
-        
-        ChatCompletion chatCompletion = openAIClient.chat().completions().create(params);
-        
-        // API結果からAIの応答を抽出する
-        if (chatCompletion.choices() != null && !chatCompletion.choices().isEmpty()) {
-            return chatCompletion.choices().get(0).message().content().orElse("No response found");
-        }
-        
-        return "No response content found";
-    } catch (Exception e) {
-        throw new RuntimeException("Error calling chat completion: " + e.getMessage(), e);
-    }
-}
-```
-
-**内容説明:**
-- **ChatCompletionCreateParams**: AIリクエストの設定
-  - `model`: 使うAIモデルを指定 (必ず `foundry model list` の正確なIDと一致)
-  - `addUserMessage`: 会話にユーザーメッセージを追加
-  - `maxCompletionTokens`: 応答の最大トークン数制限（リソース節約）
-  - `temperature`: ランダム性の制御（0.0は決定的、1.0は創造的）
-- **APIコール**: リクエストをFoundry Localに送信
-- <strong>レスポンス処理</strong>: AIの応答テキストを安全に抽出
-- <strong>エラー処理</strong>: 例外をわかりやすいエラーメッセージでラップ
-
-### 4. プロジェクト依存関係 (pom.xml)
-
-**重要な依存関係:**
-
-```xml
-<!-- Spring Boot - Application framework -->
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter</artifactId>
-    <version>${spring-boot.version}</version>
-</dependency>
-
-<!-- OpenAI Java SDK - For AI API calls -->
-<dependency>
-    <groupId>com.openai</groupId>
-    <artifactId>openai-java</artifactId>
-    <version>2.12.0</version>
-</dependency>
-
-<!-- Jackson - JSON processing -->
-<dependency>
-    <groupId>com.fasterxml.jackson.core</groupId>
-    <artifactId>jackson-databind</artifactId>
-    <version>2.17.0</version>
-</dependency>
-```
-
-**内容説明:**
-- **spring-boot-starter**: コアの Spring Boot 機能を提供
-- **openai-java**: OpenAI公式Java SDKによるAPI通信
-- **jackson-databind**: API呼び出しJSONのシリアライズ/デシリアライズ処理
-
-## 動作の全体像
-
-アプリケーション実行時のフローは以下の通りです：
-
-1. <strong>起動</strong>: Spring Boot が起動し、`application.properties` を読み込む
-2. <strong>サービス生成</strong>: Spring が `FoundryLocalService` を作成し設定値を注入
-3. <strong>モデル検出</strong>: モデル未設定なら Foundry Local の `/v1/models` エンドポイントを呼び、最初のモデルを自動利用
-4. <strong>クライアント設定</strong>: `@PostConstruct` によりOpenAIクライアントがFoundry Localへ接続設定
-5. <strong>デモ実行</strong>: `CommandLineRunner` が起動後に実行される
-6. **AI呼び出し**: `foundryLocalService.chat()` にテストメッセージを渡す
-7. **APIリクエスト**: OpenAI互換リクエストをFoundry Localに送信
-8. <strong>レスポンス処理</strong>: サービスがAI応答を抽出し返却
-9. <strong>表示</strong>: アプリケーションが応答を表示し終了
-
-## Foundry Local のセットアップ
-
-1. [前提条件](#前提条件) セクションの手順に従って **Foundry Local をインストール** してください。
-
-2. <strong>サービスを起動</strong>（まだ起動していない場合）:
-   ```bash
-   foundry service start
-   ```
-
-3. <strong>サービスの状態を確認</strong>し、動作中かと使用ポートをチェック:
-   ```bash
-   foundry service status
-   ```
-
-4. <strong>モデルをダウンロードして実行</strong>（初回実行時にダウンロードされ、以降はキャッシュ使用）:
-   ```bash
-   foundry model run phi-4-mini
-   ```
-   これで対話チャットセッションが開きます。`Ctrl+C` で終了可能。モデルはサービスで読み込み続けます。
-
-   > **ヒント:** `foundry model list` を実行して利用可能なモデル一覧を確認できます。`phi-4-mini` の代わりにカタログにある任意のエイリアスを使用可能です（例: より小型かつ高速な `qwen2.5-0.5b` など）。
-
-5. **モデルがロードされていることを確認:**
-   ```bash
-   foundry service ps
-   ```
-
-6. **必要に応じて `application.properties` を更新:**
-   - デフォルトの `base-url` (`http://localhost:5273/v1`) はCLIのデフォルトポートに合致しています。`foundry service status` でポートが異なっていれば更新してください。
-   - モデルは起動時に <strong>自動検出</strong> されますので設定不要です。
-
-   ```properties
-   foundry.local.base-url=http://localhost:5273/v1
-   # Model is auto-detected. Uncomment below to override:
-   # foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
-   ```
-
-
-## アプリケーションの実行
-
-### ステップ1: Foundry Local にモデルがロードされていることを確認
-```bash
-foundry service ps
-```
-
-もしモデルがリストされていなければ、ロードしてください:
-```bash
-foundry model run phi-4-mini
-```
-
-
-### ステップ2: アプリケーションのビルドと実行
-別のターミナルで:
-```bash
-cd 04-PracticalSamples/foundrylocal
+```powershell
+$env:FOUNDRY_LOCAL_BASE_URL = "http://127.0.0.1:5273/v1"
+$env:FOUNDRY_LOCAL_MODEL = "qwen2.5-0.5b-instruct-generic-cpu:4"
 mvn spring-boot:run
 ```
 
-または JARとしてビルドし実行:
-```bash
-mvn clean package
+または、パッケージ化されたアプリケーションを実行します。
+
+```powershell
 java -jar target/foundry-local-spring-boot-0.0.1-SNAPSHOT.jar
 ```
 
+Javaのエントリーポイントは `com.example.Application`だけです。選択されたエンドポイント、実際のモデルID、プロンプト、生成された応答を出力し、その後Spring
+コンテキストとHTTPクライアントを閉じます。推論に失敗した場合や応答テキストがない場合は、
+成功したように見せかけたプレースホルダーを返すのではなく、
+失敗終了します。
 
-## 期待される出力
+### 構成
 
+| 環境変数 | デフォルト | 用途 |
+| --- | --- | --- |
+| `FOUNDRY_LOCAL_BASE_URL` | `http://127.0.0.1:5273/v1` | ループバックHTTPエンドポイント（以下を含む） `/v1` |
+| `FOUNDRY_LOCAL_MODEL` | 空 | 正確なモデルID。指定がない場合は、公開されているモデルが1つだけならそれを選択 |
+| `FOUNDRY_LOCAL_PROMPT` | ローカルモデルに関する一文の質問 | コンソールランナーが送信するプロンプト |
+
+同等のSpring引数は `--foundry.local.base-url=...`,
+`--foundry.local.model=...`と `--foundry.local.prompt=...`.
+ループバックHTTPエンドポイントのみが許可されます。リモートの/クラウドエンドポイント、埋め込み
+認証情報、クエリ文字列、および `/v1` を含まないパスは拒否されます。
+
+モデル設定が空でも機能するのは、 `/v1/models` がモデルを1つだけ公開している場合に限ります。
+モデルが公開されていても、必ずしも読み込み済みとは限りません。複数のモデルが公開されている場合は、
+カタログの順序に頼らず、読み込み済みの正確なIDを設定してください。
+
+リクエストでは `temperature=0`、出力上限150トークン、タイムアウト120秒を使用し、
+自動再試行は行いません。 `max_tokens` リクエストフィールドを意図的に使用しています。
+Foundry Local RESTコントラクトでサポートされていますが、OpenAI Javaでは
+新しいクラウドモデル向けにこのフィールドが非推奨になっています。モデルの識別情報は、
+モデル自身の主張ではなく、構成または検出によって決まります。
+
+## ライブ検証
+
+ローカルサーバーを起動した状態で、オプトインのライブテストを含むすべてのテストを実行します。
+エンドポイントのポートをサーバーが出力した値に置き換えてください。PowerShellでは、ドットを含む
+Mavenプロパティを引用符で囲みます。
+
+```powershell
+mvn "-Dfoundry.local.live=true" "-Dfoundry.local.base-url=http://127.0.0.1:5273/v1" "-Dfoundry.local.model=qwen2.5-0.5b-instruct-generic-cpu:4" verify
 ```
-=== Foundry Local Demo ===
-Calling Foundry Local service...
-Sending message: Hello! Can you tell me what you are and what model you're running?
-Response from Foundry Local:
-Hello! I'm Phi, an AI developed by Microsoft. I can assist with a wide variety of 
-tasks including answering questions, helping with analysis, creative writing, coding, 
-and general conversation. How can I help you today?
-=========================
-```
 
+ライブテストでは `Application.main`を呼び出し、「フランスの首都はパリです」という情報を与え、
+都市名を尋ねて、実際に生成されたテキストが
+`Paris`であることを検証します。HTTPステータスが成功したかどうかだけでなく、意味上の結果を確認します。
 
-## 次のステップ
-
-さらに多くの例は [Chapter 04: Practical samples](../README.md) を参照してください。
+これは精度ベンチマークではなく、統合チェックです。検証時には、この
+0.5Bモデルは別の「2 + 2」というプロンプトに対し、 `3` Javaと直接のREST呼び出しの両方で
+REST。独立した検証なしに、算術や事実の正確性について信頼しないでください。
+計算には決定論的なツールを使用してください。
 
 ## トラブルシューティング
 
-### よくある問題
+| 症状 | 確認事項 |
+| --- | --- |
+| 接続が拒否される | 準備完了メッセージを待ち、出力されたポートと `/v1` パスを使用してください。 |
+| 複数のモデルが公開されている | を `FOUNDRY_LOCAL_MODEL` 読み込み済みモデルの正確なIDに設定してください。 |
+| モデルが見つからない | を使用するか、 `--list`でダウンロードを明示的に許可してください。 `--download`. |
+| GPUプロバイダーが失敗する、または停止する | 小型CPUモデルを使用してください。キャッシュ済みのGPUモデルにも、そのプロバイダーが必要です。 |
+| CLIが引き続き `initializing` | のままになる `foundry server logs --lines 80`を確認してください。デーモンを停止し、SDKヘルパーを使用してください。 |
+| NuGetのTLS/ダウンロードエラー | ネットワークアクセスを修正するか、上記の検証済みWindows x64フォールバックを使用してください。TLSを無効にしないでください。 |
+| ポートが使用中 | を使用し、Javaに出力されたエンドポイントを設定してください。 `--port 0` を使用し、Javaに出力されたエンドポイントを設定してください。 |
+| 選択肢がない、またはテキストが空 | アプリは意図的に失敗します。モデルとランタイムのログを確認してください。 |
 
-**「接続拒否」や「サービス利用不可」**
-- サービス状態確認: `foundry service status`
-- 必要なら再起動: `foundry service restart`
-- `application.properties` のポートが `foundry service status` の出力と一致しているか確認
-- URLの末尾が `/v1` になっているか確認: `http://localhost:5273/v1`
+## ソースと参考資料
 
-**起動時に「モデルが見つからない」**
-- アプリはモデルを自動検出します。少なくとも1つのモデルがロードされていることを確認: `foundry service ps`
-- モデル未ロードなら: `foundry model run phi-4-mini`
-- `application.properties` でモデル名を上書きしている場合は、`foundry model list` と名前が一致しているか確認
-
-**「400 Bad Request」エラー**
-- base URL に `/v1` が含まれているか確認: `http://localhost:5273/v1`
-- コードで `maxCompletionTokens()` を使っているか（非推奨の `maxTokens()` は使わない）
-
-**Maven コンパイルエラー**
-- Java 21以上がインストールされているか: `java -version`
-- クリーンビルド: `mvn clean compile`
-- 依存関係ダウンロード用にインターネット接続があるか確認
-
-<strong>サービス接続問題</strong>
-- `Request to local service failed` が表示される場合: `foundry service restart` を実行
-- ロードされているモデルを確認: `foundry service ps`
-- サービスログを確認: `foundry service diag`
+- [Application.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/Application.java)：一度だけ実行するSpring Bootランナー。
+- [FoundryLocalService.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/FoundryLocalService.java)：型付きモデル検出とローカルチャット補完。
+- [FoundryLocalServiceTest.java](../../../../04-PracticalSamples/foundrylocal/src/test/java/com/example/FoundryLocalServiceTest.java)：HTTPコントラクト、ランナー、ライブテスト。
+- [start-foundry.mjs](../../../../04-PracticalSamples/foundrylocal/scripts/start-foundry.mjs)：キャッシュ済みモデルの選択とクリーンアップに対応した公式SDK RESTサーバー。
+- [install-foundry-runtime.ps1](../../../../04-PracticalSamples/foundrylocal/scripts/install-foundry-runtime.ps1)：検証済みのWindows x64ネイティブランタイム用フォールバック。
+- [application.properties](../../../../04-PracticalSamples/foundrylocal/src/main/resources/application.properties), [pom.xml](../../../../04-PracticalSamples/foundrylocal/pom.xml)、および [package.json](../../../../04-PracticalSamples/foundrylocal/package.json)：構成と依存関係。
+- [Foundry Local REST統合](https://learn.microsoft.com/azure/foundry-local/how-to/how-to-integrate-with-inference-sdks).
+- [Foundry Local 2.0.1リリースと移行ノート](https://github.com/microsoft/Foundry-Local/releases/tag/v2.0.1).
+- [第04章：実践サンプル](../README.md).
 
 ---
 
 <!-- CO-OP TRANSLATOR DISCLAIMER START -->
-**免責事項**:  
-本書類はAI翻訳サービス [Co-op Translator](https://github.com/Azure/co-op-translator) を使用して翻訳されています。正確性を期していますが、自動翻訳には誤りや不正確な箇所が含まれる可能性があることをご理解ください。原文の母国語版が正式な情報源と見なされます。重要な情報については、専門の人間による翻訳を推奨します。本翻訳の利用による誤解や誤訳について当方は一切の責任を負いかねます。
+**免責事項**：
+本書類は AI 翻訳サービス [Co-op Translator](https://github.com/Azure/co-op-translator) を使用して翻訳されています。正確性を期していますが、自動翻訳には誤りや不正確な部分が含まれる可能性があることをご承知おきください。原文の原語版が正式な情報源とみなされるべきです。重要な情報については、専門の人間による翻訳を推奨します。本翻訳の利用により生じたいかなる誤解や解釈違いについても、当方は責任を負いかねます。
 <!-- CO-OP TRANSLATOR DISCLAIMER END -->

@@ -1,354 +1,230 @@
-# Tutoriel Foundry Local Spring Boot
+# Tutoriel Spring Boot Foundry Local
 
-## Table des matières
+Exécutez un petit modèle de langage sur votre propre machine et appelez son point de terminaison
+REST compatible avec OpenAI depuis une application console Java. Aucun déploiement Azure, aucune connexion à Azure,
+aucune clé API cloud ni aucune inférence dans le cloud ne sont utilisés. **GPT-5.6 Luna est réservé à Azure ; ne le
+configurez pas comme modèle Foundry Local.**
 
-- [Prérequis](#prérequis)
-- [Présentation du projet](#présentation-du-projet)
-- [Comprendre le code](#comprendre-le-code)
-  - [1. Configuration de l'application (application.properties)](#1-configuration-de-lapplication-applicationproperties)
-  - [2. Classe principale de l'application (Application.java)](#2-classe-principale-de-lapplication-applicationjava)
-  - [3. Couche service IA (FoundryLocalService.java)](#3-couche-service-ia-foundrylocalservicejava)
-  - [4. Dépendances du projet (pom.xml)](#4-dépendances-du-projet-pomxml)
-- [Comment tout fonctionne ensemble](#comment-tout-fonctionne-ensemble)
-- [Installation de Foundry Local](#installation-de-foundry-local)
-- [Exécution de l'application](#exécution-de-lapplication)
-- [Résultat attendu](#résultat-attendu)
-- [Étapes suivantes](#étapes-suivantes)
-- [Dépannage](#dépannage)
+## Versions et prérequis
 
+| Composant | Version |
+| --- | --- |
+| Java | 21 ou ultérieure |
+| Maven | 3.6.3 ou ultérieure |
+| Spring Boot | 4.1.1 |
+| SDK Java OpenAI | 4.63.1 |
+| SDK Foundry Local (serveur REST local) | 2.0.1 |
+| Node.js (serveur REST local) | 20 ou ultérieure |
+| CLI Foundry Local (version facultative distincte) | version préliminaire 0.10.3 |
 
-## Prérequis
+Spring Boot gère les versions de Spring Framework, Jackson, JUnit et des plugins Maven.
+Cet exemple utilise directement le SDK Java OpenAI, et non Spring AI. L'ancienne propriété
+de jalon et le dépôt inutilisés de Spring AI ont été supprimés.
 
-Avant de commencer ce tutoriel, assurez-vous d'avoir :
+Le modèle de démarrage recommandé est **Qwen 2.5 0.5B**, variante CPU
+`qwen2.5-0.5b-instruct-generic-cpu:4` (environ 822 Mo dans le catalogue).
+Il évite d'avoir à utiliser des fournisseurs d'exécution GPU. D'autres petits modèles pris en charge et mis en cache
+peuvent être sélectionnés explicitement. L'installation du modèle et de l'environnement d'exécution nécessite un accès réseau ;
+les invites et l'inférence restent locales. Foundry Local peut tout de même émettre un minimum de diagnostics
+d'exécution, même lorsque la télémétrie non essentielle est désactivée.
 
-- **Java 21 ou une version supérieure** installé sur votre système
-- **Maven 3.6+** pour construire le projet
-- **Foundry Local** installé et en cours d'exécution
+Exécutez les commandes suivantes depuis le répertoire de cet exemple.
 
-### **Installer Foundry Local :**
+## Compiler et tester Java
 
-> **Remarque :** Foundry Local CLI est disponible uniquement sur **Windows** et **macOS**. Linux est supporté via les [Foundry Local SDKs](https://github.com/microsoft/Foundry-Local) (Python, JavaScript, C#, Rust).
-
-```bash
-# Windows
-winget install Microsoft.FoundryLocal
-
-# macOS
-brew tap microsoft/foundrylocal
-brew install foundrylocal
+```powershell
+mvn clean verify
 ```
 
-Vérifiez l'installation :
-```bash
+Les tests du contrat HTTP démarrent un serveur de bouclage éphémère et utilisent le véritable
+SDK Java OpenAI. Ils couvrent la sérialisation des requêtes, la découverte des modèles, la sélection explicite d'un modèle,
+les listes de modèles ambiguës ou mal formées, les erreurs HTTP, les réponses vides,
+les URL locales uniquement et la propagation des échecs de la ligne de commande. Ils ne nécessitent aucun modèle ni
+accès réseau, hormis l'installation des dépendances Maven. Le test en direct est facultatif.
+
+## Démarrer le modèle local
+
+### Recommandé : serveur SDK épinglé
+
+Il n'existe pas de SDK Java natif pour Foundry Local. Le petit auxiliaire Node.js héberge le
+serveur REST du SDK officiel ; l'application et la requête de discussion restent en Java.
+
+Installez les dépendances d'exécution épinglées :
+
+```powershell
+npm ci
+```
+
+Si Windows x64 ne peut pas accéder à NuGet pendant l'installation native du SDK, utilisez la solution de repli fournie.
+Elle télécharge l'archive d'exécution officielle correspondante depuis GitHub, vérifie la
+somme de contrôle SHA-256 de la version et place ses DLL à côté de l'extension native. Elle ne
+désactive pas la validation TLS, ne nécessite pas de privilèges élevés et ne modifie pas le code source du SDK.
+
+```powershell
+npm ci --ignore-scripts
+pwsh -File ./scripts/install-foundry-runtime.ps1
+```
+
+Répertoriez les modèles déjà mis en cache sur cette machine :
+
+```powershell
+npm run start:foundry -- --list
+```
+
+Lors de la première exécution, autorisez explicitement le téléchargement du petit modèle CPU :
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --download --port 5273
+```
+
+Lors des exécutions suivantes, omettez `--download` pour exiger un modèle en cache :
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --port 5273
+```
+
+L'auxiliaire privilégie un modèle correspondant déjà en cache, accepte un alias ou un ID de variante exact,
+et refuse un modèle manquant, sauf si `--download` est fourni. Il enregistre uniquement le fournisseur d'exécution du
+modèle sélectionné si nécessaire. Les variantes GPU en cache peuvent
+néanmoins nécessiter des packages de fournisseurs d'exécution et des pilotes compatibles.
+
+Si le port 5273 est occupé, indiquez `--port 0` pour utiliser un port disponible. Une fois prêt, l'auxiliaire affiche
+`FOUNDRY_LOCAL_BASE_URL`, l'ID `FOUNDRY_LOCAL_MODEL` exact et son PID.
+Utilisez le point de terminaison affiché dans Java. Laissez ce terminal ouvert pendant l'exécution de Java ;
+**Ctrl+C** arrête le serveur REST et libère le modèle.
+
+Le cache par défaut se trouve dans `~/.foundry/cache/models`. Définissez `FOUNDRY_LOCAL_CACHE_DIR` pour utiliser un
+autre cache existant. Les journaux et l'état de l'auxiliaire sont enregistrés dans le répertoire de cet exemple. Arrêtez l'auxiliaire avant d'exécuter
+`target/foundry-local` l'application. `mvn clean`.
+
+### Facultatif : CLI Foundry Local
+
+La CLI et le SDK ont des versions indépendantes : la CLI **0.10.3** intègre le SDK **1.2.4**;
+l'auxiliaire ci-dessus utilise le SDK **2.0.1**. L'installation de la dernière CLI n'installe pas la dernière version du
+SDK de langage. Consultez les [notes de version de la CLI](https://github.com/microsoft/Foundry-Local/releases/tag/cli-preview-0.10.3).
+
+Sous Windows, utilisez la commande d'installation par utilisateur si la CLI est absente :
+
+```powershell
+winget install --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+```
+
+Ou mettez à niveau une installation existante :
+
+```powershell
+winget upgrade --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
 foundry --version
 ```
 
-## Présentation du projet
+La CLI 0.10.x remplace les anciennes `foundry service` commandes par `foundry server`:
 
-Ce projet est composé de quatre composants principaux :
-
-1. **Application.java** - Point d'entrée principal de l'application Spring Boot
-2. **FoundryLocalService.java** - Couche service qui gère la communication avec l'IA
-3. **application.properties** - Configuration pour la connexion à Foundry Local
-4. **pom.xml** - Dépendances Maven et configuration du projet
-
-## Comprendre le code
-
-### 1. Configuration de l'application (application.properties)
-
-**Fichier :** `src/main/resources/application.properties`
-
-```properties
-foundry.local.base-url=http://localhost:5273/v1
-# foundry.local.model is auto-detected from Foundry Local. Set it here to override:
-# foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
+```powershell
+foundry server start --port 5273
+foundry cache list
+foundry model load qwen2.5-0.5b-instruct-generic-cpu:4
+foundry server status --output json
 ```
 
-**Ce que cela fait :**
-- **base-url** : Spécifie où Foundry Local est en cours d'exécution, incluant le chemin `/v1` pour compatibilité avec l'API OpenAI. Le port par défaut est `5273`. Si le port diffère, vérifiez-le avec la commande `foundry service status`.
-- **model** (optionnel) : Nom du modèle d'IA à utiliser pour la génération de texte. **Par défaut, l'application détecte automatiquement le modèle** en interrogeant l'endpoint `/v1/models` de Foundry Local au démarrage, donc vous n'avez pas besoin de le configurer. Vous pouvez toujours le définir explicitement pour remplacer la détection automatique si nécessaire.
+`model load` nécessite un modèle déjà téléchargé. Consultez `foundry model --help` les commandes de
+téléchargement. Utilisez le point de terminaison réel indiqué dans l'état ; sinon, la CLI
+utilise par défaut un port attribué automatiquement. Ne démarrez pas la CLI et l'auxiliaire SDK
+sur le même port. Une fois terminé :
 
-**Concept clé :** Spring Boot charge automatiquement ces propriétés et les rend disponibles à votre application via l'annotation `@Value`.
-
-### 2. Classe principale de l'application (Application.java)
-
-**Fichier :** `src/main/java/com/example/Application.java`
-
-```java
-@SpringBootApplication
-public class Application {
-    public static void main(String[] args) {
-        SpringApplication app = new SpringApplication(Application.class);
-        app.setWebApplicationType(WebApplicationType.NONE);  // Aucun serveur web nécessaire
-        app.run(args);
-    }
+```powershell
+foundry server stop
 ```
 
-**Ce que cela fait :**
-- `@SpringBootApplication` active la configuration automatique Spring Boot
-- `WebApplicationType.NONE` indique à Spring qu'il s'agit d'une application en ligne de commande, pas d'un serveur web
-- La méthode principale démarre l'application Spring
+## Exécuter l'application Java
 
-**Le Demo Runner :**
-```java
-@Bean
-public CommandLineRunner foundryLocalRunner(FoundryLocalService foundryLocalService) {
-    return args -> {
-        System.out.println("=== Foundry Local Demo ===");
-        System.out.println("Calling Foundry Local service...");
-        
-        String testMessage = "Hello! Can you tell me what you are and what model you're running?";
-        System.out.println("Sending message: " + testMessage);
-        
-        String response = foundryLocalService.chat(testMessage);
-        System.out.println("Response from Foundry Local:");
-        System.out.println(response);
-        System.out.println("=========================");
-    };
-}
-```
+Dans un deuxième terminal, définissez le point de terminaison et l'ID de modèle exact affichés par votre serveur :
 
-**Ce que cela fait :**
-- `@Bean` crée un composant géré par Spring
-- `CommandLineRunner` exécute du code après le démarrage de Spring Boot
-- `foundryLocalService` est injecté automatiquement par Spring (injection de dépendance)
-- Envoie un message test à l'IA et affiche la réponse
-
-### 3. Couche service IA (FoundryLocalService.java)
-
-**Fichier :** `src/main/java/com/example/FoundryLocalService.java`
-
-#### Injection de configuration :
-```java
-@Service
-public class FoundryLocalService {
-    
-    @Value("${foundry.local.base-url:http://localhost:5273/v1}")
-    private String baseUrl;
-    
-    @Value("${foundry.local.model:}")
-    private String model;    // Détecté automatiquement si vide
-```
-
-**Ce que cela fait :**
-- `@Service` indique à Spring que cette classe fournit la logique métier
-- `@Value` injecte les valeurs de configuration à partir de application.properties
-- Le modèle par défaut est vide, ce qui déclenche la **détection automatique** depuis Foundry Local au démarrage. Cela signifie que l'app fonctionne avec n'importe quel modèle chargé dans Foundry Local sans configuration manuelle.
-
-#### Initialisation du client :
-```java
-@PostConstruct
-public void init() {
-    // Détecter automatiquement le modèle à partir de Foundry Local s'il n'est pas configuré explicitement
-    if (model == null || model.isBlank()) {
-        model = detectModel();
-    }
-
-    this.openAIClient = OpenAIOkHttpClient.builder()
-            .baseUrl(baseUrl)                // L'URL de base inclut déjà /v1 depuis la configuration
-            .apiKey("not-needed")            // Le serveur local n'a pas besoin d'une vraie clé API
-            .build();
-}
-```
-
-**Ce que cela fait :**
-- `@PostConstruct` exécute cette méthode après la création du service par Spring
-- Si aucun modèle n'est configuré, elle interroge l'endpoint `/v1/models` de Foundry Local et sélectionne le premier modèle chargé
-- Crée un client OpenAI qui pointe vers votre instance locale Foundry Local
-- L'URL de base dans `application.properties` inclut déjà `/v1` pour compatibilité avec l'API OpenAI
-- La clé API est définie sur "not-needed" car le développement local ne requiert pas d'authentification
-
-#### Méthode chat :
-```java
-public String chat(String message) {
-    try {
-        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
-                .model(model)                    // Quel modèle d'IA utiliser
-                .addUserMessage(message)         // Votre question/invite
-                .maxCompletionTokens(150)        // Limiter la longueur de la réponse
-                .temperature(0.7)                // Contrôler la créativité (0.0-1.0)
-                .build();
-        
-        ChatCompletion chatCompletion = openAIClient.chat().completions().create(params);
-        
-        // Extraire la réponse de l'IA du résultat de l'API
-        if (chatCompletion.choices() != null && !chatCompletion.choices().isEmpty()) {
-            return chatCompletion.choices().get(0).message().content().orElse("No response found");
-        }
-        
-        return "No response content found";
-    } catch (Exception e) {
-        throw new RuntimeException("Error calling chat completion: " + e.getMessage(), e);
-    }
-}
-```
-
-**Ce que cela fait :**
-- **ChatCompletionCreateParams** : Configure la requête IA
-  - `model` : Spécifie quel modèle IA utiliser (doit correspondre exactement à l'ID dans `foundry model list`)
-  - `addUserMessage` : Ajoute votre message à la conversation
-  - `maxCompletionTokens` : Limite la longueur de la réponse (économise des ressources)
-  - `temperature` : Contrôle l'aléatoire (0.0 = déterministe, 1.0 = créatif)
-- **Appel API** : Envoie la requête à Foundry Local
-- **Gestion de la réponse** : Extrait en toute sécurité le texte de la réponse IA
-- **Gestion des erreurs** : Enrobe les exceptions avec des messages d'erreur utiles
-
-### 4. Dépendances du projet (pom.xml)
-
-**Dépendances clés :**
-
-```xml
-<!-- Spring Boot - Application framework -->
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter</artifactId>
-    <version>${spring-boot.version}</version>
-</dependency>
-
-<!-- OpenAI Java SDK - For AI API calls -->
-<dependency>
-    <groupId>com.openai</groupId>
-    <artifactId>openai-java</artifactId>
-    <version>2.12.0</version>
-</dependency>
-
-<!-- Jackson - JSON processing -->
-<dependency>
-    <groupId>com.fasterxml.jackson.core</groupId>
-    <artifactId>jackson-databind</artifactId>
-    <version>2.17.0</version>
-</dependency>
-```
-
-**Ce que cela fait :**
-- **spring-boot-starter** : Fournit les fonctionnalités principales de Spring Boot
-- **openai-java** : SDK Java officiel d'OpenAI pour la communication avec l'API
-- **jackson-databind** : Gère la sérialisation/désérialisation JSON pour les appels API
-
-## Comment tout fonctionne ensemble
-
-Voici le flux complet lorsque vous exécutez l'application :
-
-1. **Démarrage** : Spring Boot démarre et lit `application.properties`
-2. **Création du service** : Spring crée `FoundryLocalService` et injecte les valeurs de configuration
-3. **Détection du modèle** : Si aucun modèle n'est configuré, le service interroge l'endpoint `/v1/models` de Foundry Local et utilise automatiquement le premier modèle disponible
-4. **Configuration client** : `@PostConstruct` initialise le client OpenAI pour se connecter à Foundry Local
-5. **Exécution de la démo** : `CommandLineRunner` s'exécute après le démarrage
-6. **Appel IA** : La démo appelle `foundryLocalService.chat()` avec un message test
-7. **Requête API** : Le service construit et envoie la requête compatible OpenAI à Foundry Local
-8. **Traitement de la réponse** : Le service extrait et retourne la réponse de l'IA
-9. **Affichage** : L'application affiche la réponse puis se termine
-
-## Installation de Foundry Local
-
-1. **Installez Foundry Local** en suivant les instructions de la section [Prérequis](#prérequis).
-
-2. **Démarrez le service** (si ce n'est pas déjà fait) :
-   ```bash
-   foundry service start
-   ```
-
-3. **Vérifiez le statut du service** pour confirmer qu'il fonctionne et notez le port :
-   ```bash
-   foundry service status
-   ```
-
-4. **Téléchargez et lancez un modèle** (téléchargé au premier lancement, mis en cache pour les exécutions suivantes) :
-   ```bash
-   foundry model run phi-4-mini
-   ```
-   Cela ouvre une session de chat interactive. Vous pouvez sortir avec `Ctrl+C`. Le modèle reste chargé dans le service.
-
-   > **Astuce :** Exécutez `foundry model list` pour voir tous les modèles disponibles. Remplacez `phi-4-mini` par n’importe quel alias du catalogue (par exemple, `qwen2.5-0.5b` pour un modèle plus petit/rapide).
-
-5. **Vérifiez que le modèle est chargé :**
-   ```bash
-   foundry service ps
-   ```
-
-6. **Mettez à jour `application.properties`** si nécessaire :
-   - L'`base-url` par défaut (`http://localhost:5273/v1`) correspond au port CLI par défaut. Modifiez-le uniquement si `foundry service status` affiche un port différent.
-   - Le modèle est **détecté automatiquement** au démarrage — aucune configuration nécessaire.
-
-   ```properties
-   foundry.local.base-url=http://localhost:5273/v1
-   # Model is auto-detected. Uncomment below to override:
-   # foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
-   ```
-
-## Exécution de l'application
-
-### Étape 1 : Assurez-vous qu'un modèle est chargé dans Foundry Local
-```bash
-foundry service ps
-```
-Si aucun modèle n'est listé, chargez-en un :
-```bash
-foundry model run phi-4-mini
-```
-
-### Étape 2 : Compilez et lancez l'application
-Dans un terminal séparé :
-```bash
-cd 04-PracticalSamples/foundrylocal
+```powershell
+$env:FOUNDRY_LOCAL_BASE_URL = "http://127.0.0.1:5273/v1"
+$env:FOUNDRY_LOCAL_MODEL = "qwen2.5-0.5b-instruct-generic-cpu:4"
 mvn spring-boot:run
 ```
 
-Ou construisez et lancez le JAR :
-```bash
-mvn clean package
+Ou exécutez l'application empaquetée :
+
+```powershell
 java -jar target/foundry-local-spring-boot-0.0.1-SNAPSHOT.jar
 ```
 
-## Résultat attendu
+Le point d'entrée Java unique est `com.example.Application`. Il affiche le point de terminaison sélectionné, l'ID réel du modèle, l'invite et la réponse générée, puis ferme son contexte Spring
+et son client HTTP. Un échec de l'inférence ou l'absence de texte dans la réponse entraîne un
+code de sortie d'échec plutôt qu'un substitut ressemblant à une réussite.
+Configuration
 
+### Configuration
+
+| Variable d'environnement | Valeur par défaut | Fonction |
+| --- | --- | --- |
+| `FOUNDRY_LOCAL_BASE_URL` | `http://127.0.0.1:5273/v1` | Point de terminaison HTTP en boucle locale, y compris `/v1` |
+| `FOUNDRY_LOCAL_MODEL` | Vide | ID de modèle exact ; sinon, sélection du seul modèle annoncé |
+| `FOUNDRY_LOCAL_PROMPT` | Question d'une phrase sur les modèles locaux | Invite envoyée par l'exécuteur de la console |
+
+Les arguments Spring équivalents sont `--foundry.local.base-url=...`,
+`--foundry.local.model=...`, et `--foundry.local.prompt=...`.
+Seuls les points de terminaison HTTP en boucle locale sont acceptés. Les points de terminaison cloud/distants, les identifiants intégrés, les chaînes de requête et les chemins sans
+sont refusés. `/v1` sont refusés.
+
+Un paramètre de modèle vide ne fonctionne que si `/v1/models` annonce exactement un modèle.
+Un modèle annoncé n'est pas nécessairement chargé. Si plusieurs modèles sont annoncés,
+définissez l'ID exact du modèle chargé au lieu de vous fier à l'ordre du catalogue.
+
+Les requêtes utilisent `temperature=0`, une limite de sortie de 150 jetons, un délai d'expiration de 120 secondes et
+aucune nouvelle tentative automatique. Le champ de requête `max_tokens` est intentionnel : il est
+pris en charge par le contrat REST de Foundry Local, bien que le SDK Java OpenAI déconseille
+ce champ pour les modèles cloud plus récents. L'identité du modèle provient de la configuration ou de la
+découverte, et non des affirmations du modèle à son propre sujet.
+
+## Validation en direct
+
+Avec le serveur local en cours d'exécution, lancez tous les tests, y compris le test en direct facultatif.
+Remplacez le port du point de terminaison par la valeur affichée par votre serveur. Mettez entre guillemets les propriétés Maven avec points
+dans PowerShell :
+
+```powershell
+mvn "-Dfoundry.local.live=true" "-Dfoundry.local.base-url=http://127.0.0.1:5273/v1" "-Dfoundry.local.model=qwen2.5-0.5b-instruct-generic-cpu:4" verify
 ```
-=== Foundry Local Demo ===
-Calling Foundry Local service...
-Sending message: Hello! Can you tell me what you are and what model you're running?
-Response from Foundry Local:
-Hello! I'm Phi, an AI developed by Microsoft. I can assist with a wide variety of 
-tasks including answering questions, helping with analysis, creative writing, coding, 
-and general conversation. How can I help you today?
-=========================
-```
 
-## Étapes suivantes
+Le test en direct appelle `Application.main`, fournit le fait « La capitale de
+la France est Paris », demande la ville et vérifie que le texte réellement généré est
+`Paris`. Il vérifie un résultat sémantique, et pas seulement la réussite du statut HTTP.
 
-Pour plus d’exemples, consultez [Chapitre 04 : Exemples pratiques](../README.md)
+Il s'agit d'un test d'intégration, et non d'une évaluation de précision. Lors de la validation, ce
+modèle 0.5B a répondu à une autre question « 2 + 2 » par `3` via Java comme via l'API
+REST directe. Ne vous y fiez pas pour les calculs ou l'exactitude factuelle sans vérification indépendante ; utilisez des outils déterministes pour les calculs.
+et pour les calculs.
 
 ## Dépannage
 
-### Problèmes courants
+| Problème | Vérification |
+| --- | --- |
+| Connexion refusée | Attendez le message indiquant que le serveur est prêt ; utilisez le port et le chemin affichés `/v1` . |
+| Plusieurs modèles annoncés | Définissez `FOUNDRY_LOCAL_MODEL` sur l'ID exact du modèle chargé. |
+| Modèle manquant | Utilisez `--list`, ou autorisez explicitement un téléchargement avec `--download`. |
+| Le fournisseur GPU échoue ou se bloque | Utilisez le petit modèle CPU. Un modèle GPU en cache nécessite toujours son fournisseur. |
+| La CLI reste `initializing` | Lisez `foundry server logs --lines 80`; arrêtez le démon et utilisez l'auxiliaire SDK. |
+| TLS NuGet/échec du téléchargement | Rétablissez l'accès réseau ou utilisez la solution de repli Windows x64 vérifiée ci-dessus. Ne désactivez pas TLS. |
+| Port occupé | Utilisez `--port 0` et configurez Java avec le point de terminaison affiché. |
+| Aucun choix ou texte vide | L'application échoue délibérément ; examinez les journaux du modèle et de l'environnement d'exécution. |
 
-**"Connection refused" ou "Service unavailable"**
-- Vérifiez le service : `foundry service status`
-- Redémarrez si nécessaire : `foundry service restart`
-- Assurez-vous que le port dans `application.properties` correspond à la sortie de `foundry service status`
-- Vérifiez que l’URL se termine bien par `/v1` : `http://localhost:5273/v1`
+## Sources et références
 
-**"No model found" au démarrage**
-- L'application détecte automatiquement le modèle. Assurez-vous qu'au moins un modèle est chargé : `foundry service ps`
-- Si aucun modèle n'est chargé : `foundry model run phi-4-mini`
-- Si vous avez surchargé le nom du modèle dans `application.properties`, vérifiez qu'il correspond à celui affiché par `foundry model list`
-
-**Erreurs "400 Bad Request"**
-- Vérifiez que l'URL de base inclut `/v1` : `http://localhost:5273/v1`
-- Assurez-vous d’utiliser `maxCompletionTokens()` dans votre code (et non la méthode obsolète `maxTokens()`)
-
-**Erreurs de compilation Maven**
-- Vérifiez que Java 21 ou une version supérieure est installée : `java -version`
-- Nettoyez et recompilez : `mvn clean compile`
-- Assurez-vous d’avoir une connexion internet pour télécharger les dépendances
-
-**Problèmes de connexion au service**
-- Si vous voyez `Request to local service failed`, exécutez : `foundry service restart`
-- Vérifiez les modèles chargés : `foundry service ps`
-- Consultez les logs du service : `foundry service diag`
+- [Application.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/Application.java): exécuteur Spring Boot à exécution unique.
+- [FoundryLocalService.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/FoundryLocalService.java): découverte typée et complétions de discussion locales.
+- [FoundryLocalServiceTest.java](../../../../04-PracticalSamples/foundrylocal/src/test/java/com/example/FoundryLocalServiceTest.java): contrat HTTP, exécuteur et tests en direct.
+- [start-foundry.mjs](../../../../04-PracticalSamples/foundrylocal/scripts/start-foundry.mjs): serveur REST du SDK officiel avec sélection des modèles en cache et nettoyage.
+- [install-foundry-runtime.ps1](../../../../04-PracticalSamples/foundrylocal/scripts/install-foundry-runtime.ps1): solution de repli vérifiée pour l'environnement d'exécution natif Windows x64.
+- [application.properties](../../../../04-PracticalSamples/foundrylocal/src/main/resources/application.properties), [pom.xml](../../../../04-PracticalSamples/foundrylocal/pom.xml), et [package.json](../../../../04-PracticalSamples/foundrylocal/package.json): configuration et dépendances.
+- [Intégration REST Foundry Local](https://learn.microsoft.com/azure/foundry-local/how-to/how-to-integrate-with-inference-sdks).
+- [Notes de version et de migration Foundry Local 2.0.1](https://github.com/microsoft/Foundry-Local/releases/tag/v2.0.1).
+- [Chapitre 04 : Exemples pratiques](../README.md).
 
 ---
 
 <!-- CO-OP TRANSLATOR DISCLAIMER START -->
 **Avertissement** :
-Ce document a été traduit à l'aide du service de traduction automatique [Co-op Translator](https://github.com/Azure/co-op-translator). Bien que nous nous efforçons d'assurer l'exactitude, veuillez noter que les traductions automatiques peuvent contenir des erreurs ou des inexactitudes. Le document original dans sa langue d'origine doit être considéré comme la source faisant foi. Pour les informations critiques, une traduction professionnelle humaine est recommandée. Nous déclinons toute responsabilité en cas de malentendus ou de mauvaises interprétations résultant de l'utilisation de cette traduction.
+Ce document a été traduit à l'aide du service de traduction automatique [Co-op Translator](https://github.com/Azure/co-op-translator). Bien que nous nous efforçions d'assurer l'exactitude, veuillez noter que les traductions automatisées peuvent contenir des erreurs ou des inexactitudes. Le document original dans sa langue native doit être considéré comme la source faisant autorité. Pour les informations critiques, il est recommandé de recourir à une traduction professionnelle réalisée par un humain. Nous ne saurions être tenus responsables des malentendus ou erreurs d'interprétation découlant de l'utilisation de cette traduction.
 <!-- CO-OP TRANSLATOR DISCLAIMER END -->

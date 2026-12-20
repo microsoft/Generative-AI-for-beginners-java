@@ -1,354 +1,230 @@
-# Foundry Local Spring Boot -opetusohjelma
+# Foundry Local -opas Spring Bootille
 
-## Sisällysluettelo
+Suorita pientä kielimallia omalla koneellasi ja kutsu sen OpenAI-yhteensopivaa
+REST-päätepistettä Java-konsolisovelluksesta. Azure-käyttöönottoa, Azureen kirjautumista,
+pilvipalvelun API-avainta tai pilvipalvelussa suoritettavaa päättelyä ei käytetä. **GPT-5.6 Luna on saatavilla vain Azuressa; älä
+määritä sitä Foundry Local -malliksi.**
 
-- [Esivaatimukset](#esivaatimukset)
-- [Projektin yleiskatsaus](#projektin-yleiskatsaus)
-- [Koodin ymmärtäminen](#koodin-ymmärtäminen)
-  - [1. Sovelluksen määritykset (application.properties)](#1-sovelluksen-määritykset-applicationproperties)
-  - [2. Pääsovellusluokka (Application.java)](#2-pääsovellusluokka-applicationjava)
-  - [3. AI-palvelutaso (FoundryLocalService.java)](#3-ai-palvelutaso-foundrylocalservicejava)
-  - [4. Projektin riippuvuudet (pom.xml)](#4-projektin-riippuvuudet-pomxml)
-- [Miten kaikki toimii yhdessä](#miten-kaikki-toimii-yhdessä)
-- [Foundry Localin käyttöönotto](#foundry-localin-käyttöönotto)
-- [Sovelluksen suorittaminen](#sovelluksen-suorittaminen)
-- [Odotettu tulos](#odotettu-tulos)
-- [Seuraavat askeleet](#seuraavat-askeleet)
-- [Vianmääritys](#vianmääritys)
+## Versiot ja edellytykset
 
+| Komponentti | Versio |
+| --- | --- |
+| Java | 21 tai uudempi |
+| Maven | 3.6.3 tai uudempi |
+| Spring Boot | 4.1.1 |
+| OpenAI Java SDK | 4.63.1 |
+| Foundry Local SDK (paikallinen REST-palvelin) | 2.0.1 |
+| Node.js (paikallinen REST-palvelin) | 20 tai uudempi |
+| Foundry Local CLI (valinnainen, erillinen julkaisu) | 0.10.3-esiversio |
 
-## Esivaatimukset
+Spring Boot hallinnoi Spring Frameworkin, Jacksonin, JUnitin ja Maven-lisäosan versioita.
+Tässä esimerkissä käytetään suoraan OpenAI Java SDK:ta, ei Spring AI:ta. Käyttämätön vanha
+Spring AI:n virstanpylväsominaisuus ja repositorio on poistettu.
 
-Ennen tämän opetusohjelman aloittamista varmista, että sinulla on:
+Suositeltu aloitusmalli on **Qwen 2.5 0.5B**, CPU-versio
+`qwen2.5-0.5b-instruct-generic-cpu:4` (luettelossa noin 822 Mt).
+Se ei edellytä GPU-suorituksen tarjoajia. Muita tuettuja, välimuistiin tallennettuja pieniä malleja
+voi valita erikseen. Mallin ja suoritusympäristön asennus edellyttää verkkoyhteyttä;
+kehotteet ja päättely pysyvät paikallisina. Foundry Local voi silti tuottaa vähäisiä suoritusympäristön
+diagnostiikkatietoja, vaikka ei-välttämätön telemetria olisi poistettu käytöstä.
 
-- **Java 21 tai uudempi** asennettuna järjestelmääsi
-- **Maven 3.6+** projektin rakentamiseen
-- **Foundry Local** asennettuna ja käynnissä
+Suorita seuraavat komennot tämän esimerkin hakemistossa.
 
-### **Asenna Foundry Local:**
+## Javan koonti ja testaus
 
-> **Huom:** Foundry Local CLI on saatavilla vain **Windowsille** ja **macOS:lle**. Linuxia tuetaan [Foundry Local SDK:iden](https://github.com/microsoft/Foundry-Local) (Python, JavaScript, C#, Rust) kautta.
-
-```bash
-# Windows
-winget install Microsoft.FoundryLocal
-
-# macOS
-brew tap microsoft/foundrylocal
-brew install foundrylocal
+```powershell
+mvn clean verify
 ```
 
-Vahvista asennus:
-```bash
+HTTP-sopimustestit käynnistävät väliaikaisen loopback-palvelimen ja testaavat varsinaista
+OpenAI Java SDK:ta. Ne kattavat pyyntöjen sarjoituksen, mallien haun, mallin nimenomaisen
+valinnan, monitulkintaiset tai virheelliset malliluettelot, HTTP-virheet, tyhjät vastaukset,
+vain paikalliset URL-osoitteet ja komentorivivirheiden välittymisen. Ne eivät tarvitse mallia tai
+verkkoyhteyttä Maven-riippuvuuksien asennuksen lisäksi. Live-testi on valinnainen.
+
+## Käynnistä paikallinen malli
+
+### Suositus: SDK-palvelin, jonka versio on kiinnitetty
+
+Natiivissa Foundry Local Java SDK:ssa ei ole tukea. Pieni Node.js-apuohjelma isännöi
+virallisen SDK:n REST-palvelinta; sovellus ja chat-pyyntö pysyvät Javassa.
+
+Asenna riippuvuuksien kiinnitetyt versiot:
+
+```powershell
+npm ci
+```
+
+Jos Windows x64 ei saa NuGet-yhteyttä SDK:n natiiviasennuksen aikana, käytä mukana toimitettua
+vararatkaisua. Se lataa vastaavan virallisen GitHub-suoritusaikapaketin, tarkistaa
+julkaisun SHA-256-tiivisteen ja sijoittaa DLL-tiedostot natiivilaajennuksen viereen. Se ei
+poista TLS-varmennusta käytöstä, vaadi järjestelmänvalvojan oikeuksia eikä muuta SDK:n lähdekoodia.
+
+```powershell
+npm ci --ignore-scripts
+pwsh -File ./scripts/install-foundry-runtime.ps1
+```
+
+Luettele tähän koneeseen jo välimuistiin tallennetut mallit:
+
+```powershell
+npm run start:foundry -- --list
+```
+
+Salli ensimmäisellä suorituskerralla nimenomaisesti pienen CPU-mallin lataus:
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --download --port 5273
+```
+
+Jätä seuraavilla suorituskeroilla `--download` pois, jos haluat edellyttää välimuistissa olevaa mallia:
+
+```powershell
+npm run start:foundry -- --model qwen2.5-0.5b-instruct-generic-cpu:4 --port 5273
+```
+
+Apuohjelma käyttää ensisijaisesti sopivaa välimuistissa olevaa mallia, hyväksyy aliaksen tai tarkan variantin tunnuksen
+ja kieltäytyy käyttämästä puuttuvaa mallia, ellei `--download` anneta. Se rekisteröi vain
+valitun mallin suoritusympäristön tarjoajan, jos sellainen tarvitaan. Välimuistissa olevat GPU-versiot voivat
+silti edellyttää yhteensopivia suoritusympäristön tarjoajapaketteja ja ajureita.
+
+Jos portti 5273 on varattu, anna parametrina `--port 0` käytettävissä oleva portti. Apuohjelma tulostaa valmiina ollessaan
+`FOUNDRY_LOCAL_BASE_URL`, tarkan `FOUNDRY_LOCAL_MODEL` tunnuksen ja prosessin PID-tunnuksen.
+Käytä tulostettua päätepistettä Javassa. Jätä tämä pääte auki Javan suorituksen ajaksi;
+**Ctrl+C** pysäyttää REST-palvelimen ja vapauttaa mallin.
+
+Välimuistin oletushakemisto on `~/.foundry/cache/models`. Aseta `FOUNDRY_LOCAL_CACHE_DIR` arvoksi
+toinen olemassa oleva välimuistihakemisto. Lokit ja apuohjelman tila tallennetaan tämän esimerkin
+`target/foundry-local` hakemistoon. Pysäytä apuohjelma ennen suorittamista `mvn clean`.
+
+### Valinnainen: Foundry Local CLI
+
+CLI:llä ja SDK:lla on erilliset julkaisut: CLI **0.10.3** sisältää SDK-version **1.2.4**;
+yllä oleva apuohjelma käyttää SDK-versiota **2.0.1**. CLI:n uusimman version asentaminen ei asenna
+uusinta kieli-SDK:ta. Katso [CLI:n julkaisutiedot](https://github.com/microsoft/Foundry-Local/releases/tag/cli-preview-0.10.3).
+
+Jos CLI puuttuu, asenna se Windowsissa käyttäjäkohtaisella asennuskomennolla:
+
+```powershell
+winget install --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
+```
+
+Tai päivitä olemassa oleva asennus:
+
+```powershell
+winget upgrade --id Microsoft.FoundryLocal --exact --source winget --scope user --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
 foundry --version
 ```
 
-## Projektin yleiskatsaus
+CLI 0.10.x korvaa vanhat `foundry service` komennot uusilla `foundry server`:
 
-Tämä projekti koostuu neljästä pääkomponentista:
-
-1. **Application.java** - pääsisäänkäynti Spring Boot -sovellukseen
-2. **FoundryLocalService.java** - palvelutaso, joka hoitaa tekoälyn kommunikoinnin
-3. **application.properties** - Foundry Local -yhteyden määritykset
-4. **pom.xml** - Maven-riippuvuudet ja projektin määritykset
-
-## Koodin ymmärtäminen
-
-### 1. Sovelluksen määritykset (application.properties)
-
-**Tiedosto:** `src/main/resources/application.properties`
-
-```properties
-foundry.local.base-url=http://localhost:5273/v1
-# foundry.local.model is auto-detected from Foundry Local. Set it here to override:
-# foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
+```powershell
+foundry server start --port 5273
+foundry cache list
+foundry model load qwen2.5-0.5b-instruct-generic-cpu:4
+foundry server status --output json
 ```
 
-**Tämä tekee:**
-- **base-url**: Määrittää, missä Foundry Local on käynnissä, mukaan lukien `/v1`-polku OpenAI-rajapinnan yhteensopivuuden vuoksi. Oletusportti on `5273`. Jos portti on eri, tarkista se komennolla `foundry service status`.
-- **model** (valinnainen): Nimeää tekoälymallin tekstin generointiin. **Sovellus tunnistaa mallin oletuksena automaattisesti** kysymällä Foundry Localin `/v1/models`-päätepistettä käynnistyksen yhteydessä, joten sinun ei tarvitse asettaa tätä. Voit silti määrittää mallin nimenuudelleen automaattitunnistuksen ohittamiseksi tarvittaessa.
+`model load` edellyttää, että malli on jo ladattu. Tarkista `foundry model --help` latauskomennot
+Käytä tilatulosteessa näkyvää todellista päätepistettä; muutoin CLI käyttää
+automaattisesti määritettyä porttia. Älä käynnistä CLI:tä ja SDK-apuohjelmaa
+samassa portissa. Kun olet valmis:
 
-**Keskeinen käsite:** Spring Boot lataa nämä määritykset automaattisesti ja tekee ne sovelluksellesi saataville `@Value`-annotaation avulla.
-
-### 2. Pääsovellusluokka (Application.java)
-
-**Tiedosto:** `src/main/java/com/example/Application.java`
-
-```java
-@SpringBootApplication
-public class Application {
-    public static void main(String[] args) {
-        SpringApplication app = new SpringApplication(Application.class);
-        app.setWebApplicationType(WebApplicationType.NONE);  // Ei tarvita web-palvelinta
-        app.run(args);
-    }
+```powershell
+foundry server stop
 ```
 
-**Tämä tekee:**
-- `@SpringBootApplication` mahdollistaa Spring Bootin automaattisen määrityksen
-- `WebApplicationType.NONE` kertoo Springille, että tämä on komentorivisovellus, ei web-palvelin
-- Päämetodi käynnistää Spring-sovelluksen
+## Suorita Java-sovellus
 
-**Demo Runner:**
-```java
-@Bean
-public CommandLineRunner foundryLocalRunner(FoundryLocalService foundryLocalService) {
-    return args -> {
-        System.out.println("=== Foundry Local Demo ===");
-        System.out.println("Calling Foundry Local service...");
-        
-        String testMessage = "Hello! Can you tell me what you are and what model you're running?";
-        System.out.println("Sending message: " + testMessage);
-        
-        String response = foundryLocalService.chat(testMessage);
-        System.out.println("Response from Foundry Local:");
-        System.out.println(response);
-        System.out.println("=========================");
-    };
-}
-```
+Aseta toisessa päätteessä palvelimen tulostama päätepiste ja tarkka mallin tunnus:
 
-**Tämä tekee:**
-- `@Bean` luo Springin hallitseman komponentin
-- `CommandLineRunner` suorittaa koodin Spring Bootin käynnistyksen jälkeen
-- `foundryLocalService` injektoidaan automaattisesti Springin toimesta (riippuvuuden injektointi)
-- Lähettää testiviestin tekoälylle ja näyttää vastauksen
-
-### 3. AI-palvelutaso (FoundryLocalService.java)
-
-**Tiedosto:** `src/main/java/com/example/FoundryLocalService.java`
-
-#### Määritysten injektointi:
-```java
-@Service
-public class FoundryLocalService {
-    
-    @Value("${foundry.local.base-url:http://localhost:5273/v1}")
-    private String baseUrl;
-    
-    @Value("${foundry.local.model:}")
-    private String model;    // Automaattisesti tunnistettu, jos tyhjä
-```
-
-**Tämä tekee:**
-- `@Service` kertoo Springille, että luokka tarjoaa liiketoimintalogiikkaa
-- `@Value` injektoi arvot application.properties -tiedostosta
-- Malli on oletuksena tyhjä, mikä käynnistää **automaattisen tunnistuksen** Foundry Localista käynnistyksen yhteydessä. Tämä tarkoittaa, että sovellus toimii minkä tahansa Foundry Localiin ladatun mallin kanssa ilman manuaalista määritystä.
-
-#### Asiakasohjelman alustaminen:
-```java
-@PostConstruct
-public void init() {
-    // Malli tunnistetaan automaattisesti Foundry Localista, jos sitä ei ole nimenomaisesti määritetty
-    if (model == null || model.isBlank()) {
-        model = detectModel();
-    }
-
-    this.openAIClient = OpenAIOkHttpClient.builder()
-            .baseUrl(baseUrl)                // Perus-URL sisältää jo /v1 määrityksestä
-            .apiKey("not-needed")            // Paikallinen palvelin ei tarvitse oikeaa API-avainta
-            .build();
-}
-```
-
-**Tämä tekee:**
-- `@PostConstruct` suorittaa tämän metodin sen jälkeen, kun Spring on luonut palvelun
-- Jos mallia ei ole määritetty, se kysyy Foundry Localin `/v1/models`-päätepistettä ja valitsee ensimmäisen ladatun mallin
-- Luo OpenAI-asiakkaan, joka yhdistää paikalliseen Foundry Local -instanssiisi
-- Sovelluksen määrityksissä oleva perus-URL sisältää jo `/v1` OpenAI-rajapinnan yhteensopivuuden takia
-- API-avain on asetettu arvoon "not-needed", koska paikallisessa kehityksessä autentikointia ei tarvita
-
-#### Chat-metodi:
-```java
-public String chat(String message) {
-    try {
-        ChatCompletionCreateParams params = ChatCompletionCreateParams.builder()
-                .model(model)                    // Mitä tekoälymallia käyttää
-                .addUserMessage(message)         // Kysymyksesi / kehotteesi
-                .maxCompletionTokens(150)        // Vastauksen pituuden rajoitus
-                .temperature(0.7)                // Hallitse luovuutta (0.0-1.0)
-                .build();
-        
-        ChatCompletion chatCompletion = openAIClient.chat().completions().create(params);
-        
-        // Poimi tekoälyn vastaus API-tuloksesta
-        if (chatCompletion.choices() != null && !chatCompletion.choices().isEmpty()) {
-            return chatCompletion.choices().get(0).message().content().orElse("No response found");
-        }
-        
-        return "No response content found";
-    } catch (Exception e) {
-        throw new RuntimeException("Error calling chat completion: " + e.getMessage(), e);
-    }
-}
-```
-
-**Tämä tekee:**
-- **ChatCompletionCreateParams**: Määrittää tekoälypyynnön asetukset
-  - `model`: Valitsee käytettävän tekoälymallin (täytyy täsmätä tarkkaan ID:hen, joka saadaan `foundry model list` -komennolla)
-  - `addUserMessage`: Lisää käyttäjän viestin keskusteluun
-  - `maxCompletionTokens`: Rajaa vastauksen maksimipituutta (säästää resursseja)
-  - `temperature`: Kontrolloi satunnaisuutta (0.0 = deterministinen, 1.0 = luova)
-- **API-kutsu**: Lähettää pyynnön Foundry Localille
-- **Vastauksen käsittely**: Erottaa turvallisesti tekoälyn tekstivastauksen
-- **Virheiden käsittely**: Käärii poikkeukset selkeiksi virheilmoituksiksi
-
-### 4. Projektin riippuvuudet (pom.xml)
-
-**Keskeiset riippuvuudet:**
-
-```xml
-<!-- Spring Boot - Application framework -->
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-starter</artifactId>
-    <version>${spring-boot.version}</version>
-</dependency>
-
-<!-- OpenAI Java SDK - For AI API calls -->
-<dependency>
-    <groupId>com.openai</groupId>
-    <artifactId>openai-java</artifactId>
-    <version>2.12.0</version>
-</dependency>
-
-<!-- Jackson - JSON processing -->
-<dependency>
-    <groupId>com.fasterxml.jackson.core</groupId>
-    <artifactId>jackson-databind</artifactId>
-    <version>2.17.0</version>
-</dependency>
-```
-
-**Tämä tekee:**
-- **spring-boot-starter**: Tarjoaa Spring Bootin ydintoiminnot
-- **openai-java**: Virallinen OpenAI:n Java SDK rajapintakommunikointiin
-- **jackson-databind**: Käsittelee JSON-sarjoituksen ja -desarjoituksen API-kutsuille
-
-## Miten kaikki toimii yhdessä
-
-Tässä on kokonaisvirtaus, kun suoritat sovelluksen:
-
-1. **Käynnistys**: Spring Boot käynnistyy ja lukee `application.properties` -tiedoston
-2. **Palvelun luonti**: Spring luo `FoundryLocalService`-instanssin ja injektoi määritysarvot
-3. **Mallin tunnistus**: Jos mallia ei ole määritelty, palvelu kysyy Foundry Localin `/v1/models`-päätepistettä ja valitsee automaattisesti ensimmäisen saatavilla olevan mallin
-4. **Asiakkaan alustaminen**: `@PostConstruct` alustaa OpenAI-asiakkaan yhdistääkseen Foundry Localiin
-5. **Demon suoritus**: `CommandLineRunner` suoritetaan käynnistyksen jälkeen
-6. **Tekoälykutsu**: Demo kutsuu `foundryLocalService.chat()` -metodia testiviestillä
-7. **API-pyyntö**: Palvelu rakentaa ja lähettää OpenAI-yhteensopivan pyynnön Foundry Localille
-8. **Vastauksen käsittely**: Palvelu erottaa ja palauttaa tekoälyn vastauksen
-9. **Näyttö**: Sovellus tulostaa vastauksen ja lopettaa
-
-## Foundry Localin käyttöönotto
-
-1. **Asenna Foundry Local** [Esivaatimukset](#esivaatimukset) -kohdassa annettujen ohjeiden mukaisesti.
-
-2. **Käynnistä palvelu** (jos ei vielä käynnissä):
-   ```bash
-   foundry service start
-   ```
-
-3. **Tarkista palvelun tila** varmistaaksesi, että se on käynnissä ja huomioi portti:
-   ```bash
-   foundry service status
-   ```
-
-4. **Lataa ja käynnistä malli** (lataa ensimmäisellä käynnillä, välimuistissa myöhempiä käyntejä varten):
-   ```bash
-   foundry model run phi-4-mini
-   ```
-   Tämä avaa interaktiivisen chat-istunnon. Voit poistua painamalla `Ctrl+C`. Malli pysyy ladattuna palvelussa.
-
-   > **Vinkki:** Suorita `foundry model list` nähdäksesi kaikki saatavilla olevat mallit. Korvaa `phi-4-mini` millä tahansa alias-nimellä katalogista (esim. `qwen2.5-0.5b` pienempää/nopeampaa mallia varten).
-
-5. **Varmista, että malli on ladattu:**
-   ```bash
-   foundry service ps
-   ```
-
-6. **Päivitä `application.properties` tarvittaessa:**
-   - Oletus-`base-url` (`http://localhost:5273/v1`) vastaa oletusporttia CLI:ssä. Päivitä vain, jos `foundry service status` näyttää toisen portin.
-   - Malli tunnistetaan **automaattisesti** käynnistyksen yhteydessä — määritystä ei tarvita.
-
-   ```properties
-   foundry.local.base-url=http://localhost:5273/v1
-   # Model is auto-detected. Uncomment below to override:
-   # foundry.local.model=Phi-4-mini-instruct-cuda-gpu:5
-   ```
-
-## Sovelluksen suorittaminen
-
-### Vaihe 1: Varmista, että malli on ladattu Foundry Localissa
-```bash
-foundry service ps
-```
-Jos malleja ei ole listattu, lataa yksi:
-```bash
-foundry model run phi-4-mini
-```
-
-### Vaihe 2: Rakenna ja suorita sovellus
-Avaa toinen terminaali:
-```bash
-cd 04-PracticalSamples/foundrylocal
+```powershell
+$env:FOUNDRY_LOCAL_BASE_URL = "http://127.0.0.1:5273/v1"
+$env:FOUNDRY_LOCAL_MODEL = "qwen2.5-0.5b-instruct-generic-cpu:4"
 mvn spring-boot:run
 ```
 
-Tai rakenna ja suorita JAR-tiedostona:
-```bash
-mvn clean package
+Tai suorita paketoitu sovellus:
+
+```powershell
 java -jar target/foundry-local-spring-boot-0.0.1-SNAPSHOT.jar
 ```
 
-## Odotettu tulos
+Javan ainoa käynnistyspiste on `com.example.Application`. Se tulostaa valitun
+päätepisteen, todellisen mallin tunnuksen, kehotteen ja luodun vastauksen, ja sulkee sitten Springin
+kontekstin ja HTTP-asiakkaan. Päättelyn epäonnistuminen tai vastaustekstin puuttuminen aiheuttaa
+virheen ilmaisevan poistumiskoodin onnistumiselta näyttävän paikkamerkin sijaan.
 
+### Määritys
+
+| Ympäristömuuttuja | Oletusarvo | Kuvaus |
+| --- | --- | --- |
+| `FOUNDRY_LOCAL_BASE_URL` | `http://127.0.0.1:5273/v1` | Loopback-HTTP-päätepiste, mukaan lukien `/v1` |
+| `FOUNDRY_LOCAL_MODEL` | Tyhjä | Tarkka mallin tunnus; muussa tapauksessa valitaan ainoa ilmoitettu malli |
+| `FOUNDRY_LOCAL_PROMPT` | Yhden virkkeen kysymys paikallisista malleista | Konsoliohjelman lähettämä kehote |
+
+Vastaavat Spring-parametrit ovat `--foundry.local.base-url=...`,
+`--foundry.local.model=...`ja `--foundry.local.prompt=...`.
+Vain loopback-HTTP-päätepisteet hyväksytään. Etä-/pilvipalvelun päätepisteet, upotetut
+tunnistetiedot, kyselymerkkijonot ja polut, joissa ei ole `/v1` -arvoa, hylätään.
+
+Tyhjä malliasetus toimii vain, jos `/v1/models` ilmoittaa täsmälleen yhden mallin.
+Ilmoitettua mallia ei välttämättä ole ladattu. Jos ilmoitettuja malleja on useita,
+aseta ladatun mallin tarkka tunnus sen sijaan, että luottaisit luettelon järjestykseen.
+
+Pyynnöissä käytetään `temperature=0`-arvoa, 150 tokenin tulostusrajaa, 120 sekunnin aikakatkaisua ja
+ei automaattisia uudelleenyrityksiä. Kenttä `max_tokens` pyynnössä on tarkoituksellinen:
+Foundry Localin REST-sopimus tukee sitä, vaikka OpenAI Java on merkinnyt
+kentän vanhentuneeksi uudempia pilvimalleja varten. Mallin tunniste saadaan määrityksestä tai
+haulla, ei mallin omista väitteistä itsestään.
+
+## Live-validointi
+
+Kun paikallinen palvelin on käynnissä, suorita kaikki testit, myös valinnainen live-testi.
+Vaihda päätepisteen portiksi palvelimesi tulostama portti. Lainaa pisteelliset
+Maven-ominaisuudet PowerShellissä:
+
+```powershell
+mvn "-Dfoundry.local.live=true" "-Dfoundry.local.base-url=http://127.0.0.1:5273/v1" "-Dfoundry.local.model=qwen2.5-0.5b-instruct-generic-cpu:4" verify
 ```
-=== Foundry Local Demo ===
-Calling Foundry Local service...
-Sending message: Hello! Can you tell me what you are and what model you're running?
-Response from Foundry Local:
-Hello! I'm Phi, an AI developed by Microsoft. I can assist with a wide variety of 
-tasks including answering questions, helping with analysis, creative writing, coding, 
-and general conversation. How can I help you today?
-=========================
-```
 
-## Seuraavat askeleet
+Live-testi kutsuu `Application.main`-toimintoa, antaa tiedon ”Ranskan pääkaupunki
+on Pariisi”, kysyy kaupunkia ja varmistaa, että luotu teksti on
+`Paris`. Se tarkistaa semanttisen tuloksen, ei pelkästään onnistunutta HTTP-tilakoodia.
 
-Lisää esimerkkejä löydät [Luku 04: Käytännön esimerkit](../README.md)
+Tämä on integrointitesti, ei tarkkuuden vertailutesti. Validoinnin aikana tämä
+0.5B-malli vastasi erilliseen ”2 + 2” -kehotteeseen tuloksella `3` sekä Javan että suoran
+REST-kutsun kautta. Älä luota siihen laskutoimituksissa tai faktatarkkuudessa ilman riippumatonta
+varmistusta; käytä laskelmissa deterministisiä työkaluja.
 
 ## Vianmääritys
 
-### Yleisiä ongelmia
+| Oire | Tarkista |
+| --- | --- |
+| Yhteyttä ei saatu muodostettua | Odota valmiusviestiä; käytä tulostettua porttia ja `/v1` polkua. |
+| Ilmoitettu useita malleja | Aseta `FOUNDRY_LOCAL_MODEL` ladatun mallin tarkaksi tunnukseksi. |
+| Malli puuttuu | Käytä `--list`-arvoa tai salli lataus nimenomaisesti parametrilla `--download`. |
+| GPU-tarjoaja epäonnistuu tai jumiutuu | Käytä pientä CPU-mallia. Välimuistissa oleva GPU-malli tarvitsee silti oman tarjoajansa. |
+| CLI pysyy `initializing` | Lue `foundry server logs --lines 80`; pysäytä taustapalvelu ja käytä SDK-apuohjelmaa. |
+| NuGetin TLS/latausvirhe | Korjaa verkkoyhteys tai käytä yllä olevaa varmennettua Windows x64 -vararatkaisua. Älä poista TLS:ää käytöstä. |
+| Portti varattu | Käytä `--port 0` ja määritä Javaan tulostettu päätepiste. |
+| Ei vaihtoehtoja tai teksti on tyhjä | Sovellus epäonnistuu tarkoituksella; tarkista malli- ja suoritusympäristölokit. |
 
-**"Connection refused" tai "Service unavailable"**
-- Tarkista palvelu komennolla: `foundry service status`
-- Käynnistä uudelleen tarvittaessa: `foundry service restart`
-- Tarkista, että `application.properties`-tiedoston portti vastaa `foundry service status` -tulosta
-- Varmista, että URL päättyy `/v1`:llä: `http://localhost:5273/v1`
+## Lähdekoodi ja viitteet
 
-**"No model found" käynnistyksessä**
-- Sovellus tunnistaa mallin automaattisesti. Varmista, että vähintään yksi malli on ladattu komennolla: `foundry service ps`
-- Jos malleja ei ole ladattu: `foundry model run phi-4-mini`
-- Jos olet määrännyt mallin nimen `application.properties`-tiedostossa, varmista, että se täsmää `foundry model list` -listan kanssa
-
-**"400 Bad Request" -virheet**
-- Varmista, että base URL sisältää `/v1`:n: `http://localhost:5273/v1`
-- Varmista, että käytät `maxCompletionTokens()`:ia koodissasi (ei vanhentunutta `maxTokens()`-metodia)
-
-**Maven-käännösvirheet**
-- Varmista, että Java 21 tai uudempi on asennettuna: `java -version`
-- Siivoa ja rakenna uudelleen: `mvn clean compile`
-- Tarkista verkkoyhteys riippuvuuksien latausta varten
-
-**Palvelin-yhteysongelmat**
-- Jos näet virheen `Request to local service failed`, suorita: `foundry service restart`
-- Tarkista ladatut mallit: `foundry service ps`
-- Katso palvelun lokit: `foundry service diag`
+- [Application.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/Application.java): kertaluonteinen Spring Boot -ohjelma.
+- [FoundryLocalService.java](../../../../04-PracticalSamples/foundrylocal/src/main/java/com/example/FoundryLocalService.java): tyypitetty mallien haku ja paikalliset chat-täydennykset.
+- [FoundryLocalServiceTest.java](../../../../04-PracticalSamples/foundrylocal/src/test/java/com/example/FoundryLocalServiceTest.java): HTTP-sopimus-, käynnistysohjelma- ja live-testit.
+- [start-foundry.mjs](../../../../04-PracticalSamples/foundrylocal/scripts/start-foundry.mjs): virallinen SDK:n REST-palvelin, jossa mallin valinta välimuistista ja siivous.
+- [install-foundry-runtime.ps1](../../../../04-PracticalSamples/foundrylocal/scripts/install-foundry-runtime.ps1): varmennettu Windows x64 -vararatkaisu natiiville suoritusympäristölle.
+- [application.properties](../../../../04-PracticalSamples/foundrylocal/src/main/resources/application.properties), [pom.xml](../../../../04-PracticalSamples/foundrylocal/pom.xml), sekä [package.json](../../../../04-PracticalSamples/foundrylocal/package.json): määritykset ja riippuvuudet.
+- [Foundry Localin REST-integraatio](https://learn.microsoft.com/azure/foundry-local/how-to/how-to-integrate-with-inference-sdks).
+- [Foundry Local 2.0.1 -julkaisu ja siirtymisohjeet](https://github.com/microsoft/Foundry-Local/releases/tag/v2.0.1).
+- [Luku 04: Käytännön esimerkit](../README.md).
 
 ---
 
 <!-- CO-OP TRANSLATOR DISCLAIMER START -->
-**Vastuuvapauslauseke**:  
-Tämä asiakirja on käännetty käyttämällä tekoälypohjaista käännöspalvelua [Co-op Translator](https://github.com/Azure/co-op-translator). Pyrimme tarkkuuteen, mutta huomioithan, että automaattikäännöksissä saattaa esiintyä virheitä tai epätarkkuuksia. Alkuperäinen asiakirja sen alkuperäiskielellä on katsottava viralliseksi lähteeksi. Tärkeiden tietojen osalta suositellaan ammattimaista ihmiskääntäjää. Emme ota vastuuta tästä käännöksestä johtuvista väärinkäsityksistä tai virheellisistä tulkinnoista.
+**Vastuuvapauslauseke**:
+Tämä asiakirja on käännetty käyttämällä tekoälypohjaista käännöspalvelua [Co-op Translator](https://github.com/Azure/co-op-translator). Vaikka pyrimme tarkkuuteen, otathan huomioon, että automaattiset käännökset saattavat sisältää virheitä tai epätarkkuuksia. Alkuperäinen asiakirja sen alkuperäiskielellä on virallinen lähde. Tärkeissä asioissa suositellaan ammattimaista ihmiskäännöstä. Emme ole vastuussa tämän käännöksen käytöstä aiheutuvista väärinymmärryksistä tai tulkinnoista.
 <!-- CO-OP TRANSLATOR DISCLAIMER END -->

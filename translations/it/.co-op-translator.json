@@ -42,8 +42,8 @@
     "language_code": "it"
   },
   "04-PracticalSamples/foundrylocal/README.md": {
-    "original_hash": "62c4437338c8370900c3691a0ad79349",
-    "translation_date": "2026-04-15T07:37:23+00:00",
+    "original_hash": "b1b349c5cebd41ed55570e4d9f6ddcaf554c3fcf22db7723ac3a73e260efc2bb",
+    "translation_date": "2026-12-20T07:10:21+00:00",
     "source_file": "04-PracticalSamples/foundrylocal/README.md",
     "language_code": "it"
   },
@@ -88,18 +88,5 @@
     "translation_date": "2025-07-21T17:38:16+00:00",
     "source_file": "SUPPORT.md",
     "language_code": "it"
-  },
-  "__translation_failures__": {
-    "04-PracticalSamples/foundrylocal/README.md": {
-      "original_hash": "bbb9b55aea0c1880c4c53d6f90cac497",
-      "source_file": "04-PracticalSamples/foundrylocal/README.md",
-      "language_code": "it",
-      "failure_date": "2026-09-14T22:57:51+00:00",
-      "status": "failed",
-      "error_type": "TranslationIncompleteError",
-      "error_message": "Markdown translation remained incomplete for chunk 1.1.1 of 'README.md', and the chunk could not be split further.",
-      "translator_version": "0.20.1",
-      "failure_policy_version": 1
-    }
   }
 }
